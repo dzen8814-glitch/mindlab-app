@@ -196,5 +196,48 @@
     });
   };
 
-  restore(function () { boot(); setTimeout(syncBack, 300); });
+  // ——— подсказка «как свернуть» (один раз, только на телефоне) ———
+  // Показывается на одной из главных вкладок, когда уже выбран режим, нет заставки
+  // и не висит облачко-знакомство Платона. Отметка ml-tg-swipe уходит в облако, поэтому
+  // на другом телефоне того же человека подсказка не повторится.
+  var MOBILE = { ios: 1, android: 1, android_x: 1 };
+  var TABS = { 'sg-home': 1, 'sg-catalog': 1, 'sg-diary': 1, 'sg-know': 1, 'sg-profile': 1, 'ch-matrix-sub': 1, 'day1': 1 };
+  var swipeT = 0;
+  function swipeHint() {
+    clearTimeout(swipeT);
+    if (!MOBILE[W.platform]) return;
+    var ls2 = window.localStorage;
+    try { if (ls2.getItem('ml-tg-swipe') || !ls2.getItem('ml-mode')) return; } catch (e) { return; }
+    if (!TABS[cur()]) return;
+    swipeT = setTimeout(function () {
+      if (window.__mlSplash || !TABS[cur()]) return;
+      var hello = document.getElementById('ml-lab-hello');
+      if (hello && hello.classList.contains('on')) { swipeT = setTimeout(swipeHint, 4000); return; }
+      try { ls2.setItem('ml-tg-swipe', '1'); } catch (e) {}
+      var st = document.createElement('style');
+      st.textContent = "#ml-swipe{position:fixed;left:50%;top:10px;z-index:40;width:min(340px,calc(100vw - 24px));box-sizing:border-box;padding:14px 16px 12px;background:#F2F3F4;color:#0D0F12;border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(0,209,230,.35);font:400 13.5px/1.45 'Geist',sans-serif;opacity:0;translate:-50% -16px;transition:opacity .45s,translate .55s cubic-bezier(.16,1,.3,1)}" +
+        "#ml-swipe.on{opacity:1;translate:-50% 0}#ml-swipe .sw-top{display:flex;gap:12px;align-items:flex-start}" +
+        "#ml-swipe .sw-ic{flex:none;width:34px;height:34px;border-radius:50%;background:#0D0F12;display:flex;align-items:center;justify-content:center}" +
+        "#ml-swipe .sw-ic svg{animation:swDn 1.6s cubic-bezier(.45,0,.55,1) infinite}@keyframes swDn{0%,100%{transform:translateY(-3px);opacity:.55}50%{transform:translateY(3px);opacity:1}}" +
+        "#ml-swipe .sw-h{font-weight:600;font-size:15px;line-height:1.3}#ml-swipe .sw-t{margin-top:4px;color:#3A3F45;font-size:13px}" +
+        "#ml-swipe .sw-ok{display:block;margin:12px 0 0 auto;min-height:36px;padding:0 18px;border:0;border-radius:999px;background:#0D0F12;color:#F2F3F4;font:500 11px 'Geist Mono',monospace;letter-spacing:.1em;text-transform:uppercase}" +
+        "@media (prefers-reduced-motion:reduce){#ml-swipe,#ml-swipe .sw-ic svg{transition:none;animation:none}}";
+      document.head.appendChild(st);
+      var box = document.createElement('div');
+      box.id = 'ml-swipe'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Как свернуть MindLab');
+      box.innerHTML = '<div class="sw-top"><span class="sw-ic"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5l5 5 5-5" fill="none" stroke="#00D1E6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+        '<div><div class="sw-h">Нужно ответить в чате? Сверни MindLab</div>' +
+        '<div class="sw-t">Потяни вниз верхнюю полоску с названием MindLab. Приложение спрячется в панель внизу экрана, а потом откроется там же, где ты остановился.</div></div></div>' +
+        '<button class="sw-ok" type="button">Понятно</button>';
+      document.body.appendChild(box);
+      var hide = function () { box.classList.remove('on'); setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 600); };
+      box.querySelector('.sw-ok').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); hide(); });
+      requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add('on'); }); });
+      setTimeout(hide, 15000);
+    }, 2500);
+  }
+  window.addEventListener('hashchange', swipeHint);
+  window.addEventListener('ml-splash-done', function () { setTimeout(swipeHint, 800); });
+
+  restore(function () { boot(); setTimeout(syncBack, 300); setTimeout(swipeHint, 1500); });
 })();
