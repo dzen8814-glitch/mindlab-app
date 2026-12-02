@@ -212,7 +212,7 @@
     swipeT = setTimeout(function () {
       if (window.__mlSplash || !TABS[cur()]) return;
       var hello = document.getElementById('ml-lab-hello');
-      if (hello && hello.classList.contains('on')) { swipeT = setTimeout(swipeHint, 4000); return; }
+      if ((hello && hello.classList.contains('on')) || document.getElementById('ml-stats-sheet')) { swipeT = setTimeout(swipeHint, 4000); return; }
       try { ls2.setItem('ml-tg-swipe', '1'); } catch (e) {}
       var st = document.createElement('style');
       st.textContent = "#ml-swipe{position:fixed;left:50%;top:10px;z-index:40;width:min(340px,calc(100vw - 24px));box-sizing:border-box;padding:14px 16px 12px;background:#F2F3F4;color:#0D0F12;border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(0,209,230,.35);font:400 13.5px/1.45 'Geist',sans-serif;opacity:0;translate:-50% -16px;transition:opacity .45s,translate .55s cubic-bezier(.16,1,.3,1)}" +

@@ -21,10 +21,17 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS rem (
 const SCHEMA_DIAG = `CREATE TABLE IF NOT EXISTS diag (
   user_id INTEGER PRIMARY KEY, platform TEXT, version TEXT, home TEXT, build TEXT, at INTEGER)`;
 
+// Вопросы, которые Платон не понял (kind 'miss') или где человек нажал «не то» ('wrong').
+// Только после согласия на статистику. Без user_id и имени. Хранятся 90 дней, потом удаляются по cron.
+const SCHEMA_Q = `CREATE TABLE IF NOT EXISTS q (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, day TEXT, mode TEXT, kind TEXT, q TEXT)`;
+const Q_KEEP_DAYS = 90;
+const Q_MAX_PER_CALL = 10;
+
 let schemaReady = false;
 async function ensureSchema(env) {
   if (schemaReady) return;
-  await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_DIAG)]);
+  await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_DIAG), env.DB.prepare(SCHEMA_Q)]);
   schemaReady = true;
 }
 
@@ -39,6 +46,24 @@ async function saveDiag(req, env) {
   await env.DB.prepare('INSERT OR REPLACE INTO diag (user_id, platform, version, home, build, at) VALUES (?,?,?,?,?,?)')
     .bind(user.id, clip(body.platform, 20), clip(body.version, 10), clip(body.home, 20), clip(body.build, 30), Date.now()).run();
   return json({ ok: true });
+}
+
+async function saveQuestions(req, env) {
+  let body;
+  try { body = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+  // подпись проверяем только против мусора со стороны; кто спросил, не сохраняем
+  const user = await checkInitData(body.initData, env.BOT_TOKEN);
+  if (!user || !user.id) return json({ ok: false, reason: 'auth' }, 403);
+  const items = Array.isArray(body.items) ? body.items.slice(0, Q_MAX_PER_CALL) : [];
+  const mode = ['Биохакер', 'Помощник'].includes(body.mode) ? body.mode : 'не выбран';
+  await ensureSchema(env);
+  const now = Date.now(), day = new Date(now + 3 * 3600 * 1000).toISOString().slice(0, 10); // день по Москве
+  const stmts = items
+    .map((x) => ({ q: clip(x && x.q, 200).trim(), kind: x && x.kind === 'wrong' ? 'wrong' : 'miss' }))
+    .filter((x) => x.q)
+    .map((x) => env.DB.prepare('INSERT INTO q (at, day, mode, kind, q) VALUES (?,?,?,?,?)').bind(now, day, mode, x.kind, x.q));
+  if (stmts.length) await env.DB.batch(stmts);
+  return json({ ok: true, saved: stmts.length });
 }
 
 const cors = {
@@ -148,6 +173,9 @@ export function due(rows, now) {
 async function tick(env, now) {
   if (!env.BOT_TOKEN) return;
   await ensureSchema(env);
+  if (new Date(now).getUTCMinutes() === 7) {
+    await env.DB.prepare('DELETE FROM q WHERE at < ?').bind(now - Q_KEEP_DAYS * 24 * 3600 * 1000).run();
+  }
   const { results } = await env.DB.prepare(
     "SELECT * FROM rem WHERE kind = 'daily' OR (kind = 'stock' AND at <= ? AND last_sent = 0)").bind(now).all();
   const toSend = due(results || [], now);
@@ -175,6 +203,9 @@ export default {
     }
     if (url.pathname === '/api/diag' && req.method === 'POST') {
       try { return await saveDiag(req, env); } catch (e) { return json({ ok: false }, 500); }
+    }
+    if (url.pathname === '/api/q' && req.method === 'POST') {
+      try { return await saveQuestions(req, env); } catch (e) { return json({ ok: false }, 500); }
     }
     if (url.pathname === '/health') {
       return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB });

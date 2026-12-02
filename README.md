@@ -8,3 +8,10 @@
 - `tg.js` — слой Telegram: готовность и оформление, синхронизация `ml-*` с CloudStorage, ссылки t.me через openTelegramLink, системная кнопка «Назад».
 
 Обновление: пересобрать `app/www` (build.mjs), скопировать сюда, сохранить строки подключения Telegram SDK и `tg.js` в `index.html`, поднять `ML_BUILD` и `?v=` у `tg.js`.
+
+## Статистика (Яндекс Метрика)
+- `metrika.js` — анонимная статистика Mini App. Берёт события `stats.js` из `app.js` (через `MLStats.log`) и сам отслеживает действия через `localStorage` (в вебе `stats.js` этого не делает). Счётчик «MindLab Mini App» на аккаунте SvyatDzen, номер в `COUNTER`.
+- Метрика загружается только после «Помочь» в окне согласия (`ml-stats = yes`), до этого события копятся в памяти (до 80). Вебвизор, карта кликов и Telegram ID не используются.
+- Экраны — просмотры страниц `#<экран>` и `#<экран>/шаг-N`; действия — цели (`mode_chosen`, `concept_done`, `tools_done`, `onb_done`, `diary_day`, `react_done`, `game_played`, `dose_marked`, `day_step`, `platon_q`, `cart_add`, `tg_link`, `med_start`, `med_stop`, `med_done`, `stats_on`, `stats_off`).
+- Источник: `t.me/mindlab_store_bot?startapp=<метка>` → `utm_campaign=<метка>` у первого экрана.
+- Вопросы, которые Платон не понял (`ml-lab-miss`), после согласия уходят на `POST /api/q` сервера (таблица `q` в D1, без user_id, удаляются через 90 дней).
