@@ -314,6 +314,15 @@
       }
     });
   }
+  // одна техническая отметка за запуск: платформа, версия Телеграма, ответ про ярлык
+  setTimeout(function () {
+    homeCheck(function (st) {
+      try {
+        fetch(API + '/api/diag', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData: W.initData, platform: W.platform, version: W.version, home: st + (W.addToHomeScreen ? '' : '/nofn'), build: window.ML_BUILD || '' }) }).catch(function () {});
+      } catch (e) {}
+    });
+  }, 3000);
   try {
     W.onEvent('homeScreenAdded', function () {
       homeStatus = 'added';

@@ -18,11 +18,27 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS rem (
   title TEXT, body TEXT, go TEXT, last_sent INTEGER DEFAULT 0,
   PRIMARY KEY (user_id, kind, rid))`;
 
+const SCHEMA_DIAG = `CREATE TABLE IF NOT EXISTS diag (
+  user_id INTEGER PRIMARY KEY, platform TEXT, version TEXT, home TEXT, build TEXT, at INTEGER)`;
+
 let schemaReady = false;
 async function ensureSchema(env) {
   if (schemaReady) return;
-  await env.DB.prepare(SCHEMA).run();
+  await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_DIAG)]);
   schemaReady = true;
+}
+
+// Техническая отметка: какая платформа и версия Телеграма у человека и что Телеграм ответил про ярлык.
+// Нужна, чтобы чинить проблемы, не дёргая людей вопросами. Ничего личного не хранит.
+async function saveDiag(req, env) {
+  let body;
+  try { body = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+  const user = await checkInitData(body.initData, env.BOT_TOKEN);
+  if (!user || !user.id) return json({ ok: false, reason: 'auth' }, 403);
+  await ensureSchema(env);
+  await env.DB.prepare('INSERT OR REPLACE INTO diag (user_id, platform, version, home, build, at) VALUES (?,?,?,?,?,?)')
+    .bind(user.id, clip(body.platform, 20), clip(body.version, 10), clip(body.home, 20), clip(body.build, 30), Date.now()).run();
+  return json({ ok: true });
 }
 
 const cors = {
@@ -156,6 +172,9 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (url.pathname === '/api/reminders' && req.method === 'POST') {
       try { return await saveReminders(req, env); } catch (e) { return json({ ok: false, reason: 'error' }, 500); }
+    }
+    if (url.pathname === '/api/diag' && req.method === 'POST') {
+      try { return await saveDiag(req, env); } catch (e) { return json({ ok: false }, 500); }
     }
     if (url.pathname === '/health') {
       return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB });
