@@ -1,0 +1,166 @@
+// MindLab: слой Telegram Mini App.
+// Подключается в index.html до app.js. Вне Телеграма (обычный браузер) просто запускает приложение.
+// 1) Сообщает Телеграму, что приложение готово, разворачивает его на весь экран, красит шапку.
+// 2) Синхронизирует данные человека (ml-*) с облачным хранилищем Телеграма,
+//    чтобы дневник, стек и прогресс не пропадали и были одинаковыми на телефоне и компьютере.
+// 3) Ссылки на t.me открывает внутри Телеграма, остальные — во встроенном браузере.
+// 4) Показывает системную кнопку «Назад» Телеграма на внутренних экранах.
+(function () {
+  var W = window.Telegram && window.Telegram.WebApp;
+  var inTg = !!(W && W.initData);
+  window.MLTg = { inTg: inTg };
+
+  function boot() {
+    if (window.__mlBooted) return;
+    window.__mlBooted = true;
+    var s = document.createElement('script');
+    s.src = 'app.js?v=' + (window.ML_BUILD || '1');
+    document.body.appendChild(s);
+  }
+
+  if (!inTg) { boot(); return; }
+
+  // ——— оформление ———
+  try { W.ready(); } catch (e) {}
+  try { W.expand(); } catch (e) {}
+  try { W.setHeaderColor('#0D0F12'); } catch (e) {}
+  try { W.setBackgroundColor('#0D0F12'); } catch (e) {}
+  try { W.setBottomBarColor && W.setBottomBarColor('#0D0F12'); } catch (e) {}
+  // чтобы свайп вниз при прокрутке не закрывал приложение
+  try { W.disableVerticalSwipes && W.disableVerticalSwipes(); } catch (e) {}
+  // случайный выход посреди курса/игры — переспросить
+  try { W.enableClosingConfirmation && W.enableClosingConfirmation(); } catch (e) {}
+
+  // ——— облачное хранилище ———
+  // Ограничения Телеграма: ключ до 128 символов (A-Z a-z 0-9 _ -), значение до 4096 символов, до 1024 ключей.
+  // Длинные значения режем на части: <ключ>~n хранит число частей, <ключ>~0..n-1 — сами части.
+  var CS = W.CloudStorage;
+  var cloudOK = !!(CS && W.isVersionAtLeast && W.isVersionAtLeast('6.9'));
+  var PART = 4000;
+  var ls = window.localStorage;
+  var origSet = Storage.prototype.setItem, origRemove = Storage.prototype.removeItem;
+
+  function synced(k) { return typeof k === 'string' && k.indexOf('ml-') === 0; }
+  function ck(k) { // имя ключа в облаке
+    var out = '';
+    for (var i = 0; i < k.length; i++) {
+      var c = k[i];
+      out += /[A-Za-z0-9_-]/.test(c) ? c : '_' + c.charCodeAt(0).toString(16) + '_';
+    }
+    return out.slice(0, 100);
+  }
+  function unck(c) { return c.replace(/_([0-9a-f]+)_/g, function (_, h) { return String.fromCharCode(parseInt(h, 16)); }); }
+
+  var queue = {}, timer = null;
+  function flush() {
+    timer = null;
+    var q = queue; queue = {};
+    Object.keys(q).forEach(function (k) { push(k, q[k]); });
+  }
+  function push(k, v) {
+    var base = ck(k);
+    try {
+      if (v === null) {
+        CS.getItem(base + '~n', function (err, n) {
+          n = parseInt(n, 10) || 0;
+          var keys = [base, base + '~n'];
+          for (var i = 0; i < n; i++) keys.push(base + '~' + i);
+          CS.removeItems(keys);
+        });
+      } else if (v.length <= PART) {
+        CS.setItem(base, v);
+        CS.removeItem(base + '~n');
+      } else {
+        var parts = Math.ceil(v.length / PART);
+        for (var i = 0; i < parts; i++) CS.setItem(base + '~' + i, v.slice(i * PART, (i + 1) * PART));
+        CS.setItem(base + '~n', String(parts));
+        CS.removeItem(base);
+      }
+    } catch (e) {}
+  }
+  function schedule(k, v) {
+    queue[k] = v;
+    if (!timer) timer = setTimeout(flush, 800);
+  }
+
+  if (cloudOK) {
+    Storage.prototype.setItem = function (k, v) {
+      origSet.call(this, k, v);
+      if (this === ls && synced(k)) schedule(k, String(v));
+    };
+    Storage.prototype.removeItem = function (k) {
+      origRemove.call(this, k);
+      if (this === ls && synced(k)) schedule(k, null);
+    };
+    // перед закрытием дописать то, что ещё в очереди
+    try { W.onEvent('viewportChanged', function () { if (timer) { clearTimeout(timer); flush(); } }); } catch (e) {}
+    document.addEventListener('visibilitychange', function () { if (document.hidden && timer) { clearTimeout(timer); flush(); } });
+  }
+
+  // При запуске подтягиваем данные из облака (облако главнее: туда уходит каждая запись).
+  // Если Телеграм не ответил за 2,5 с — запускаемся с тем, что есть на устройстве.
+  function restore(done) {
+    if (!cloudOK) return done();
+    var finished = false;
+    var t = setTimeout(function () { if (!finished) { finished = true; done(); } }, 2500);
+    function end() { if (!finished) { finished = true; clearTimeout(t); done(); } }
+    try {
+      CS.getKeys(function (err, keys) {
+        if (err || !keys || !keys.length) return end();
+        CS.getItems(keys, function (err2, vals) {
+          if (err2 || !vals) return end();
+          keys.forEach(function (c) {
+            if (c.indexOf('~') !== -1) return;
+            var v = vals[c];
+            if (typeof v === 'string' && v !== '') origSet.call(ls, unck(c), v);
+          });
+          keys.forEach(function (c) {
+            var m = /^(.*)~n$/.exec(c);
+            if (!m) return;
+            var n = parseInt(vals[c], 10) || 0, s = '', ok = true;
+            for (var i = 0; i < n; i++) { var p = vals[m[1] + '~' + i]; if (typeof p !== 'string') { ok = false; break; } s += p; }
+            if (ok && n) origSet.call(ls, unck(m[1]), s);
+          });
+          end();
+        });
+      });
+    } catch (e) { end(); }
+  }
+
+  // ——— ссылки ———
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented) return; // ссылку уже обработало само приложение (через window.open)
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (/^(https?:\/\/)?(t\.me|telegram\.me)\//i.test(href)) {
+      e.preventDefault();
+      try { W.openTelegramLink(/^https?:/i.test(href) ? href : 'https://' + href); } catch (err) { location.href = href; }
+    } else if (/^https?:\/\//i.test(href)) {
+      e.preventDefault();
+      try { W.openLink(href); } catch (err) { window.open(href, '_blank'); }
+    }
+  }, false);
+  var origOpen = window.open;
+  window.open = function (u) {
+    if (typeof u === 'string' && /^(https?:\/\/)?(t\.me|telegram\.me)\//i.test(u)) { try { W.openTelegramLink(u); return null; } catch (e) {} }
+    if (typeof u === 'string' && /^https?:\/\//i.test(u)) { try { W.openLink(u); return null; } catch (e) {} }
+    return origOpen.apply(window, arguments);
+  };
+
+  // ——— системная кнопка «Назад» ———
+  var ROOT = { 'sg-home': 1, 'ch-matrix-sub': 1, 'day1': 1, 'sg-catalog': 1, 'sg-profile': 1, 'sg-diary': 1, 'sg-know': 1, 'menu-setup': 1, 'onboarding': 1, 'help-intro': 1, '': 1 };
+  var moved = false; // были ли переходы внутри приложения (есть ли куда возвращаться по истории)
+  function cur() { return decodeURIComponent(location.hash.replace(/^#\/?/, '')); }
+  function syncBack() {
+    try { if (!ROOT[cur()]) W.BackButton.show(); else W.BackButton.hide(); } catch (e) {}
+  }
+  window.addEventListener('hashchange', function () { moved = true; syncBack(); });
+  try {
+    W.BackButton.onClick(function () {
+      if (moved && history.length > 1) history.back(); else location.hash = 'sg-home';
+    });
+  } catch (e) {}
+
+  restore(function () { boot(); setTimeout(syncBack, 300); });
+})();
