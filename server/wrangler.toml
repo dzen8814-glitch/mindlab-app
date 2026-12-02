@@ -1,0 +1,18 @@
+# MindLab — сервер напоминаний (Cloudflare Worker).
+# Разворачивается автоматически из GitHub (Workers Builds, корневая папка: server).
+# Секрет BOT_TOKEN задаётся только в панели Cloudflare: Settings → Variables and Secrets.
+name = "mindlab-bot"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mindlab"
+database_id = "f4af69ae-1251-443e-a821-945177a60af9"
+
+[observability]
+enabled = true
