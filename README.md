@@ -3,7 +3,7 @@
 Веб-версия приложения MindLab для запуска внутри Telegram (бот @mindlab_store_bot).
 Хостинг: GitHub Pages, ветка `main`, корень репозитория.
 
-- `index.html`, `app.js`, `img/`, `fonts/`, `snd/`, `vid/` — сборка приложения (версия 0.11.2, из `MindLab-app-source.zip`, папка `app/www`).
+- `index.html`, `app.js`, `img/`, `fonts/`, `snd/`, `vid/` — сборка приложения (версия 0.11.2, из `MindLab-app-source.zip`, папка `app/www`; с 3.12.2026 блок Платона `N.laborant` в `app.js` заменён сборкой из `laborant_logic.js` 0.12.0 + правки: ИИ на трудных вопросах, «зачем практики», ключевые фразы).
 - `lab/` — локальная модель Лаборанта (грузится только при открытии Лаборанта).
 - `tg.js` — слой Telegram: готовность и оформление, синхронизация `ml-*` с CloudStorage, ссылки t.me через openTelegramLink, системная кнопка «Назад».
 
