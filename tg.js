@@ -239,5 +239,55 @@
   window.addEventListener('hashchange', swipeHint);
   window.addEventListener('ml-splash-done', function () { setTimeout(swipeHint, 800); });
 
-  restore(function () { boot(); setTimeout(syncBack, 300); setTimeout(swipeHint, 1500); });
+  // ——— кнопка «Ярлык на главный экран» в Профиле ———
+  // Телеграм сам знает, стоит ли уже ярлык и умеет ли его телефон. Кнопка видна, только если ярлыка нет.
+  var homeStatus = null; // 'missing' | 'unknown' | 'added' | 'unsupported'
+  var homeOk = !!(W.addToHomeScreen && W.checkHomeScreenStatus && W.isVersionAtLeast && W.isVersionAtLeast('8.0'));
+  function homeCheck(cb) {
+    if (!homeOk) return cb('unsupported');
+    if (homeStatus) return cb(homeStatus);
+    try { W.checkHomeScreenStatus(function (s) { homeStatus = s || 'unknown'; cb(homeStatus); }); } catch (e) { cb('unsupported'); }
+  }
+  var HOME_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><rect x="4" y="3" width="16" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v7M8.5 11.5h7" fill="none" stroke="#00D1E6" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function homeRow() {
+    if (cur() !== 'sg-profile') return;
+    var scroll = document.querySelector('#app .ml-scroll');
+    if (!scroll || scroll.querySelector('#ml-home-row')) return;
+    var rows = scroll.querySelectorAll(':scope > a.ol');
+    if (!rows.length) return;
+    var row = rows[0].cloneNode(false); // та же форма и отступы, что у «Мой заказ»
+    row.id = 'ml-home-row';
+    row.setAttribute('href', '#');
+    row.removeAttribute('target');
+    row.innerHTML = HOME_ICON + '<span>Ярлык MindLab на главный экран</span>';
+    row.style.marginBottom = '72px'; // чтобы кнопка Платона не закрывала строку внизу прокрутки
+    row.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      try { W.addToHomeScreen(); } catch (err) {}
+    });
+    var last = rows[rows.length - 1];
+    if (last.nextSibling) scroll.insertBefore(row, last.nextSibling); else scroll.appendChild(row);
+  }
+  var homeObs = null;
+  function homeSync() {
+    if (cur() !== 'sg-profile') { if (homeObs) { homeObs.disconnect(); homeObs = null; } return; }
+    homeCheck(function (s) {
+      if (s !== 'missing' && s !== 'unknown') return;
+      setTimeout(homeRow, 50);
+      if (!homeObs) {
+        var app = document.getElementById('app');
+        homeObs = new MutationObserver(function () { if (homeStatus === 'missing' || homeStatus === 'unknown') homeRow(); });
+        if (app) homeObs.observe(app, { childList: true, subtree: true });
+      }
+    });
+  }
+  try {
+    W.onEvent('homeScreenAdded', function () {
+      homeStatus = 'added';
+      var r = document.getElementById('ml-home-row'); if (r && r.parentNode) r.parentNode.removeChild(r);
+    });
+  } catch (e) {}
+  window.addEventListener('hashchange', homeSync);
+
+  restore(function () { boot(); setTimeout(syncBack, 300); setTimeout(swipeHint, 1500); setTimeout(homeSync, 600); });
 })();
