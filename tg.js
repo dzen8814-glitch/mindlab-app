@@ -268,15 +268,48 @@
     var last = rows[rows.length - 1];
     if (last.nextSibling) scroll.insertBefore(row, last.nextSibling); else scroll.appendChild(row);
   }
+  // Карточка на Главной: сразу под большим блоком дня, видна без прокрутки. Исчезает, когда ярлык поставлен.
+  var CARD_CSS = "@keyframes mlHcIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}#ml-home-card{animation:mlHcIn .55s cubic-bezier(.16,1,.3,1) both}" +
+    "#ml-home-card .hc-ic svg rect{animation:mlHcGl 2.4s ease-in-out infinite}@keyframes mlHcGl{0%,100%{filter:drop-shadow(0 0 2px rgba(0,209,230,.3))}50%{filter:drop-shadow(0 0 8px rgba(0,209,230,.8))}}" +
+    "#ml-home-card .hc-go{flex:none;min-height:34px;padding:0 14px;border-radius:999px;background:#00D1E6;color:#0D0F12;font:500 10.5px 'Geist Mono',monospace;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center}" +
+    "@media (prefers-reduced-motion:reduce){#ml-home-card,#ml-home-card .hc-ic svg rect{animation:none}}";
+  var cssOn = false;
+  function homeCard() {
+    if (cur() !== 'sg-home') return;
+    var scroll = document.querySelector('#app .ml-scroll');
+    if (!scroll || !scroll.firstElementChild) return;
+    var anchor = scroll.querySelector(':scope > .ml-hero') || scroll.firstElementChild;
+    var card = document.getElementById('ml-home-card');
+    if (card && card.previousElementSibling === anchor) return;
+    if (!cssOn) { var st = document.createElement('style'); st.textContent = CARD_CSS; document.head.appendChild(st); cssOn = true; }
+    if (!card) {
+      card = document.createElement('a');
+      card.id = 'ml-home-card'; card.href = '#';
+      card.setAttribute('aria-label', 'Поставить MindLab на главный экран телефона');
+      card.style.cssText = 'position:relative;margin:12px 22px 0;text-decoration:none;color:#E6E8EA;' +
+        'background:radial-gradient(circle at 0% 100%,rgba(0,209,230,.22) 0%,rgba(0,0,0,0) 55%),linear-gradient(rgba(255,255,255,.067) 0%,rgba(255,255,255,.02) 100%);' +
+        'border:1px solid rgba(0,209,230,.35);box-shadow:rgba(255,255,255,.06) 0 1px 0 inset,rgba(0,0,0,.8) 0 18px 40px -18px;border-radius:20px;' +
+        'padding:12px 14px 12px 16px;display:flex;align-items:center;gap:14px;overflow:hidden;-webkit-tap-highlight-color:transparent';
+      card.innerHTML = '<span class="hc-ic" aria-hidden="true" style="flex:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center">' +
+        '<svg width="30" height="34" viewBox="0 0 30 34"><rect x="5" y="1.5" width="20" height="31" rx="4.5" fill="none" stroke="#00D1E6" stroke-width="1.8"/><path d="M15 11v10M10 16h10" stroke="#F2F3F4" stroke-width="2" stroke-linecap="round"/></svg></span>' +
+        '<span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:15px">MindLab на экране телефона</span>' +
+        '<span style="font-size:12px;line-height:1.4;color:#979CA5">Открывается в одно касание, как обычное приложение</span></span>' +
+        '<span class="hc-go">Добавить</span>';
+      card.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); try { W.addToHomeScreen(); } catch (err) {} });
+    }
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
+  }
   var homeObs = null;
+  function homeEnsure() { if (homeStatus === 'missing' || homeStatus === 'unknown') { homeRow(); homeCard(); } }
   function homeSync() {
-    if (cur() !== 'sg-profile') { if (homeObs) { homeObs.disconnect(); homeObs = null; } return; }
+    var c = cur();
+    if (c !== 'sg-profile' && c !== 'sg-home') { if (homeObs) { homeObs.disconnect(); homeObs = null; } return; }
     homeCheck(function (s) {
       if (s !== 'missing' && s !== 'unknown') return;
-      setTimeout(homeRow, 50);
+      setTimeout(homeEnsure, 50);
       if (!homeObs) {
         var app = document.getElementById('app');
-        homeObs = new MutationObserver(function () { if (homeStatus === 'missing' || homeStatus === 'unknown') homeRow(); });
+        homeObs = new MutationObserver(homeEnsure);
         if (app) homeObs.observe(app, { childList: true, subtree: true });
       }
     });
@@ -284,7 +317,7 @@
   try {
     W.onEvent('homeScreenAdded', function () {
       homeStatus = 'added';
-      var r = document.getElementById('ml-home-row'); if (r && r.parentNode) r.parentNode.removeChild(r);
+      ['ml-home-row', 'ml-home-card'].forEach(function (id) { var r = document.getElementById(id); if (r && r.parentNode) r.parentNode.removeChild(r); });
     });
   } catch (e) {}
   window.addEventListener('hashchange', homeSync);
