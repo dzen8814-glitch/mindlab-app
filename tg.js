@@ -241,7 +241,7 @@
 
   // ——— кнопка «Ярлык на главный экран» в Профиле ———
   // Телеграм сам знает, стоит ли уже ярлык и умеет ли его телефон. Кнопка видна, только если ярлыка нет.
-  var homeStatus = null; // 'missing' | 'unknown' | 'added' | 'unsupported'
+  var homeStatus = null; // 'missed' | 'unknown' | 'added' | 'unsupported'
   var homeOk = !!(W.addToHomeScreen && W.checkHomeScreenStatus && W.isVersionAtLeast && W.isVersionAtLeast('8.0'));
   function homeCheck(cb) {
     if (!homeOk) return cb('unsupported');
@@ -300,12 +300,12 @@
     anchor.parentNode.insertBefore(card, anchor.nextSibling);
   }
   var homeObs = null;
-  function homeEnsure() { if (homeStatus === 'missing' || homeStatus === 'unknown') { homeRow(); homeCard(); } }
+  function homeEnsure() { if (homeStatus === 'missed' || homeStatus === 'missing' || homeStatus === 'unknown') { homeRow(); homeCard(); } }
   function homeSync() {
     var c = cur();
     if (c !== 'sg-profile' && c !== 'sg-home') { if (homeObs) { homeObs.disconnect(); homeObs = null; } return; }
     homeCheck(function (s) {
-      if (s !== 'missing' && s !== 'unknown') return;
+      if (s !== 'missed' && s !== 'missing' && s !== 'unknown') return;
       setTimeout(homeEnsure, 50);
       if (!homeObs) {
         var app = document.getElementById('app');
