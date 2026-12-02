@@ -162,5 +162,39 @@
     });
   } catch (e) {}
 
+  // ——— напоминания через бота ———
+  // Экраны «Напоминания» и «Запас капсул» в APK ставили уведомления телефона.
+  // В Mini App то же расписание уходит на сервер, и в нужное время пишет бот.
+  var API = window.ML_API || 'https://mindlab-bot.dzen8814.workers.dev';
+  var GO_BY_ID = { 101: 'sg-home', 102: 'sg-home', 103: 'sg-home', 104: 'sg-home', 201: 'sg-diary', 202: 'ch-matrix-sub', 400: 'ch-matrix-sub' };
+  function goById(id) { return GO_BY_ID[id] || (id >= 300 && id < 400 ? 'bio-stock' : 'sg-home'); }
+  function askWrite() {
+    return new Promise(function (res) {
+      try {
+        if (!W.requestWriteAccess) return res(true);
+        W.requestWriteAccess(function (ok) { res(!!ok); });
+      } catch (e) { res(true); }
+    });
+  }
+  window.MLTgRem = function (kind, list) {
+    list = Array.isArray(list) ? list : [];
+    var pre = list.length ? askWrite() : Promise.resolve(true);
+    return pre.then(function (allowed) {
+      if (!allowed) return { ok: false, reason: 'denied' };
+      var tz = 'UTC';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+      return fetch(API + '/api/reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          initData: W.initData, kind: kind, tz: tz,
+          list: list.map(function (r) { return { id: r.id, title: r.title, body: r.body, h: r.h, m: r.m, at: r.at, go: goById(r.id) }; })
+        })
+      }).then(function (r) { return r.json(); })
+        .then(function (j) { return j && j.ok ? { ok: true } : { ok: false, reason: 'error' }; })
+        .catch(function () { return { ok: false, reason: 'error' }; });
+    });
+  };
+
   restore(function () { boot(); setTimeout(syncBack, 300); });
 })();
