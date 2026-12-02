@@ -66,6 +66,19 @@ async function saveQuestions(req, env) {
   return json({ ok: true, saved: stmts.length });
 }
 
+// Список вопросов для дашборда статистики. Доступ только с токеном Яндекса, у которого есть доступ
+// к счётчику Метрики приложения: сервер спрашивает у Метрики, видит ли этот токен счётчик.
+const METRIKA_COUNTER = 114839246;
+async function listQuestions(req, env) {
+  const auth = req.headers.get('Authorization') || '';
+  if (!/^OAuth [A-Za-z0-9_.-]{20,}$/.test(auth)) return json({ ok: false, reason: 'auth' }, 401);
+  const chk = await fetch(`https://api-metrika.yandex.net/management/v1/counter/${METRIKA_COUNTER}`, { headers: { Authorization: auth } });
+  if (chk.status !== 200) return json({ ok: false, reason: 'auth' }, 403);
+  await ensureSchema(env);
+  const { results } = await env.DB.prepare('SELECT day, mode, kind, q FROM q ORDER BY at DESC LIMIT 500').all();
+  return json({ ok: true, rows: results || [] });
+}
+
 const cors = {
   'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -206,6 +219,9 @@ export default {
     }
     if (url.pathname === '/api/q' && req.method === 'POST') {
       try { return await saveQuestions(req, env); } catch (e) { return json({ ok: false }, 500); }
+    }
+    if (url.pathname === '/api/qlist' && req.method === 'GET') {
+      try { return await listQuestions(req, env); } catch (e) { return json({ ok: false }, 500); }
     }
     if (url.pathname === '/health') {
       return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB });
