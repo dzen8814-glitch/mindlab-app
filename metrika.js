@@ -13,7 +13,7 @@
 // Источник (какой пост или рилс привёл человека): ссылка вида t.me/mindlab_store_bot?startapp=<метка>,
 // метка уходит в Метрику как utm_campaign первого экрана.
 (function () {
-  var COUNTER = 0; // номер счётчика «MindLab Mini App» в Метрике (аккаунт SvyatDzen)
+  var COUNTER = 114839246; // номер счётчика «MindLab Mini App» в Метрике (аккаунт SvyatDzen)
   var API = window.ML_API || 'https://mindlab-bot.dzen8814.workers.dev';
   var BASE = 'https://dzen8814-glitch.github.io/mindlab-app/';
 
