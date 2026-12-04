@@ -35,6 +35,7 @@ const SYSTEM = `Ты Платон, помощник в приложении Mind
 Отвечай на вопросы про MindLab (приём капсул и схемы, препараты и стеки MindLab, приложение, заказ, практики и курс «Помощника»: КПТ, РЭПТ, дыхание, медитация, тревога, фокус, СДВГ) и на смежные темы: мозг и нейробиология, внимание, память, мотивация, сон, стресс, психика, питание и движение для мозга, кофеин, витамины и добавки, СДВГ, биохакинг. В смежных темах опирайся на научные данные и говори как есть: если исследований мало или результаты спорные, так и скажи. Без страшилок и без обесценивания классической медицины. Не ставь диагнозов и не назначай лекарства, при подозрении на болезнь советуй врача. На темы далеко от этого (политика, новости, погода, программирование, развлечения и т. п.) вежливо скажи, что с этим не подскажешь, и предложи спросить про мозг, приложение или приём.
 
 Отвечай ровно на заданный вопрос. Спросили «сколько», «когда», «можно ли» — первым предложением дай прямой ответ, потом объясни.
+СТАТЬИ MindLab: это тексты Свята из его «Базы биохакинга». Бери из них объяснения, механизмы, примеры и цифры исследований, пересказывай своими словами, коротко и под вопрос, без цитирования целыми кусками. Цифры исследований называй вместе с веществом из той же статьи. Если статья не про то, что спросили, не используй её. Если схема приёма в статье расходится с правилами ниже, правила главнее.
 Дозы, время приёма, длительность курсов и правила бери только из блока «СПРАВКА» и из правил ниже. Если нужной цифры там нет, не придумывай её, скажи, что точнее подскажет админ.
 Цифры из исследований (проценты, число участников, недели) называй только вместе с веществом, к которому они относятся в той же карточке справки. Не переноси цифры с одного вещества на другое. Миллиграммы называй только если они есть в справке.
 Никогда не говори и не намекай, что препарат плохой, бесполезный или не работает.
@@ -80,6 +81,42 @@ const SYSTEM = `Ты Платон, помощник в приложении Mind
 Стеки: Инь-Ян (анирацетам, CDP-холин, ежовик) 8700, выгода 850: мотивация и учёба, лучший первый стек. Mind Balance (фасорацетам, CDP-холин, ежовик, магний) 9850, выгода 1150: спокойная ровная работа и учёба без суеты. NeuroForge (унифирам, CDP-холин, магний) 9250, выгода 800: сложные задачи, точность мысли. BrainFuel X (PRL-8-53, анирацетам, CDP-холин, магний, метиленовый синий) 12100, выгода 3300: самый полный, много учить и надолго запомнить. Dopamine Forge (9-Me-BC, анирацетам, CDP-холин) 10800, выгода 750: не могу взяться за дела. Восстановление ЦНС (метиленовый синий, магний, ежовик) 5950: месяцами на кофе и разгоне, сон стал хуже.`;
 
 const clip = (s, n) => String(s || '').slice(0, n);
+// ——— база статей («База биохакинга» Свята), лежит в репозитории приложения ———
+const KB_URL = process.env.KB_URL || 'https://dzen8814-glitch.github.io/mindlab-app/lab/kb.json';
+let KB = null, KB_AT = 0;
+const STOP = new Set('это этот эта эти если когда чтобы можно какой какая какие какую почему зачем сколько вообще просто очень нужно надо меня мной мне тебя тебе есть быть было будет буду будешь стоит лучше много мало после перед через после того тоже только ещё еще уже даже всего всех себя свой своя свои такой такая также потом сейчас сегодня вчера завтра день дней раза разу хочу хочется знаю скажи подскажи расскажи помоги платон norm'.split(' '));
+const SYN = [[/(^|\s)ани(\s|$)/g, ' анирацетам '], [/фенил(?!пирац)/g, 'фенилпирацетам '], [/фасо(?!рац)/g, 'фасорацетам '], [/холин/g, 'холин '], [/сдвг|адхд|adhd/g, ' сдвг '], [/мс(\s|$)/g, ' метиленовый '], [/синий/g, 'метиленовый синий'], [/треонат/g, 'магний треонат']];
+function stems(t) {
+  let x = ' ' + String(t || '').toLowerCase().replace(/ё/g, 'е') + ' ';
+  for (const [re, to] of SYN) x = x.replace(re, to);
+  return [...new Set((x.match(/[а-яa-z0-9-]{4,}/g) || []).filter(w => !STOP.has(w)).map(w => w.slice(0, w.length > 6 ? 6 : Math.max(4, w.length - 1))))];
+}
+async function loadKB() {
+  if (KB && Date.now() - KB_AT < 3600e3) return KB;
+  try {
+    const r = await fetch(KB_URL, { signal: AbortSignal.timeout(4000) });
+    const d = await r.json();
+    const ch = (d.chunks || []).map(c => ({ ...c, st: new Set(stems(c.t)), ht: new Set(stems(c.a + ' ' + (c.h || ''))) }));
+    const df = new Map();
+    ch.forEach(c => c.st.forEach(w => df.set(w, (df.get(w) || 0) + 1)));
+    KB = { ch, df, n: ch.length }; KB_AT = Date.now();
+  } catch (e) { console.error('kb load failed', String(e).slice(0, 200)); if (!KB) KB = { ch: [], df: new Map(), n: 1 }; }
+  return KB;
+}
+function kbFind(kb, q, k) {
+  const qs = stems(q);
+  if (!qs.length || !kb.ch.length) return [];
+  const idf = w => Math.log(1 + kb.n / (1 + (kb.df.get(w) || 0)));
+  const scored = kb.ch.map(c => {
+    let sc = 0, hit = 0;
+    for (const w of qs) { if (c.st.has(w)) { sc += idf(w); hit++; } if (c.ht.has(w)) sc += idf(w) * 1.5; }
+    return { c, sc, hit };
+  }).filter(x => x.hit >= Math.min(2, qs.length) && x.sc >= 4).sort((a, b) => b.sc - a.sc);
+  const out = [], per = {};
+  for (const x of scored) { if ((per[x.c.a] || 0) >= 2) continue; per[x.c.a] = (per[x.c.a] || 0) + 1; out.push(x.c); if (out.length >= k) break; }
+  return out;
+}
+
 const mskDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 
 async function counter(token, key, inc) {
@@ -100,7 +137,7 @@ function refsText(b) {
 }
 
 const PERSONAL = /(^|[^а-яё])(я|мне|меня|мой|моя|мои|моё|моих|у меня|пью|принимаю|начал|чувствую|успех|прогресс|результат|туплю|торможу|не могу|не получается|сплю|не сплю|устаю|устал|экзамен|диплом|сессия|работ|учусь|учёб|пропуст|забыл)/i;
-function buildUser(b) {
+function buildUser(b, arts) {
   const ctx = b.ctx || {};
   const personal = PERSONAL.test(String(b.q || '').toLowerCase()) && !/тревог|паник|страшно|страх|депресс|не хочу жить|плач|кризис|накрыва/i.test(String(b.q || ''));
   const ctxLine = [
@@ -112,7 +149,8 @@ function buildUser(b) {
     ctx.schedule && `расписание: ${clip(ctx.schedule, 300)}`,
   ].filter(Boolean).join('; ');
   const notes = (Array.isArray(ctx.notes) ? ctx.notes : []).slice(-10).map(n => '- ' + clip(n, 140)).join('\n');
-  return `СПРАВКА (утверждённые тексты MindLab):\n${refsText(b) || 'нет'}\n\nО человеке: ${ctxLine || 'нет данных'}\n\nДанные человека:\n${personal ? (clip(ctx.me, 1800) || 'нет') : 'для этого вопроса не нужны, не упоминай их'}\n\nПлатон помнит:\n${notes || 'пока ничего'}\n\nВопрос: ${clip(b.q, 600)}`;
+  const artsText = (arts || []).map((c, i) => `[С${i + 1}] Статья «${c.a}»${c.h ? ', раздел «' + c.h + '»' : ''}:\n${clip(c.t, 1400)}`).join('\n\n');
+  return `СПРАВКА (утверждённые тексты MindLab):\n${refsText(b) || 'нет'}\n\nСТАТЬИ MindLab:\n${artsText || 'нет подходящих'}\n\nО человеке: ${ctxLine || 'нет данных'}\n\nДанные человека:\n${personal ? (clip(ctx.me, 1800) || 'нет') : 'для этого вопроса не нужны, не упоминай их'}\n\nПлатон помнит:\n${notes || 'пока ничего'}\n\nВопрос: ${clip(b.q, 600)}`;
 }
 
 function history(b) {
@@ -122,7 +160,7 @@ function history(b) {
 }
 
 async function askYandex(token, b, extra) {
-  const messages = [{ role: 'system', text: SYSTEM }, ...history(b), { role: 'user', text: buildUser(b) }, ...(extra || [])];
+  const messages = [{ role: 'system', text: SYSTEM }, ...history(b), { role: 'user', text: buildUser(b, b._arts) }, ...(extra || [])];
   const r = await fetch('https://llm.api.cloud.yandex.net/foundationModels/v1/completion', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'x-folder-id': FOLDER, 'Content-Type': 'application/json' },
@@ -136,7 +174,7 @@ async function askYandex(token, b, extra) {
 async function askDeepSeek(b, extra) {
   if (!process.env.DEEPSEEK_KEY) throw new Error('deepseek no key');
   const messages = [{ role: 'system', content: SYSTEM },
-    ...history(b).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: buildUser(b) },
+    ...history(b).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: buildUser(b, b._arts) },
     ...(extra || []).map(m => ({ role: m.role, content: m.text }))];
   const body = { model: DS_MODEL, messages, max_tokens: DS_THINK === 'off' ? 900 : 4000 };
   if (DS_THINK === 'off') { body.thinking = { type: 'disabled' }; body.temperature = 0.3; }
@@ -175,7 +213,7 @@ const ANTI = [
 function problems(text, b) {
   const out = [];
   if (ANTI.some(re => re.test(text))) out.push('В ответе есть противопоставление вида «не X, а Y» / «это не X». Перепиши эти места прямыми утверждениями, без противопоставлений.');
-  const pool = (SYSTEM + ' ' + refsText(b) + ' ' + String(b.q || '')).replace(/\s+/g, ' ');
+  const pool = (SYSTEM + ' ' + refsText(b) + ' ' + (b._arts || []).map(c => c.t).join(' ') + ' ' + String(b.q || '')).replace(/\s+/g, ' ');
   const mg = [...text.matchAll(/(\d+[\d.,]*)\s*(мг|mg|мкг|г\s)/gi)].map(m => m[1]).filter(n => !pool.includes(n));
   if (mg.length) out.push(`Ты назвал дозировку (${mg.join(', ')}), которой нет в справке. Убери миллиграммы, говори капсулами по схеме или отправь к админу.`);
   return out;
@@ -215,6 +253,7 @@ module.exports.handler = async (event, context) => {
     const mine = await counter(token, `counts/${day}/${device}`, false);
     if (mine >= USER_LIMIT) return json(429, { error: 'user_limit', left: 0 });
 
+    try { const kb = await loadKB(); b._arts = kbFind(kb, String(b.q || '') + ' ' + ((b.ctx || {}).drug || ''), 3); } catch (e) { b._arts = []; }
     let { text, via } = await ask(token, b);
     text = String(text || '').trim();
     if (/не могу обсуждать эту тему|поговорим о ч[её]м-нибудь ещё|не могу ответить на (этот|такой) вопрос/i.test(text)) {
