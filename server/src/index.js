@@ -21,7 +21,8 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS rem (
 const SCHEMA_DIAG = `CREATE TABLE IF NOT EXISTS diag (
   user_id INTEGER PRIMARY KEY, platform TEXT, version TEXT, home TEXT, build TEXT, at INTEGER)`;
 
-// Вопросы, которые Платон не понял (kind 'miss') или где человек нажал «не то» ('wrong').
+// Вопросы Платону: все, что человек написал сам (kind 'ask', в ans — как Платон ответил: 'ai', 'miss'
+// или 't:<тема базы>'), и где человек нажал «не то» ('wrong'). Старые записи 'miss' — от прежней версии.
 // Только после согласия на статистику. Без user_id и имени. Хранятся 90 дней, потом удаляются по cron.
 const SCHEMA_Q = `CREATE TABLE IF NOT EXISTS q (
   id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, day TEXT, mode TEXT, kind TEXT, q TEXT)`;
@@ -32,6 +33,8 @@ let schemaReady = false;
 async function ensureSchema(env) {
   if (schemaReady) return;
   await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_DIAG), env.DB.prepare(SCHEMA_Q)]);
+  // столбец ans добавлен позже; если он уже есть, ALTER падает — это нормально
+  try { await env.DB.prepare('ALTER TABLE q ADD COLUMN ans TEXT').run(); } catch (e) {}
   schemaReady = true;
 }
 
@@ -59,9 +62,13 @@ async function saveQuestions(req, env) {
   await ensureSchema(env);
   const now = Date.now(), day = new Date(now + 3 * 3600 * 1000).toISOString().slice(0, 10); // день по Москве
   const stmts = items
-    .map((x) => ({ q: clip(x && x.q, 200).trim(), kind: x && x.kind === 'wrong' ? 'wrong' : 'miss' }))
+    .map((x) => ({
+      q: clip(x && x.q, 200).trim(),
+      kind: x && ['wrong', 'ask'].includes(x.kind) ? x.kind : 'miss',
+      ans: x && x.kind === 'ask' ? clip(x.a, 90).trim() || null : null,
+    }))
     .filter((x) => x.q)
-    .map((x) => env.DB.prepare('INSERT INTO q (at, day, mode, kind, q) VALUES (?,?,?,?,?)').bind(now, day, mode, x.kind, x.q));
+    .map((x) => env.DB.prepare('INSERT INTO q (at, day, mode, kind, q, ans) VALUES (?,?,?,?,?,?)').bind(now, day, mode, x.kind, x.q, x.ans));
   if (stmts.length) await env.DB.batch(stmts);
   return json({ ok: true, saved: stmts.length });
 }
@@ -75,7 +82,7 @@ async function listQuestions(req, env) {
   const chk = await fetch(`https://api-metrika.yandex.net/management/v1/counter/${METRIKA_COUNTER}`, { headers: { Authorization: auth } });
   if (chk.status !== 200) return json({ ok: false, reason: 'auth' }, 403);
   await ensureSchema(env);
-  const { results } = await env.DB.prepare('SELECT day, mode, kind, q FROM q ORDER BY at DESC LIMIT 500').all();
+  const { results } = await env.DB.prepare('SELECT day, mode, kind, q, ans FROM q ORDER BY at DESC LIMIT 2000').all();
   return json({ ok: true, rows: results || [] });
 }
 

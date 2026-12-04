@@ -6,9 +6,10 @@
 // - счётчик Метрики загружается только после согласия человека (ml-stats = 'yes');
 // - до ответа события копятся только в памяти (до 80) и уходят, если человек нажал «Помочь»;
 // - уходят факты действий: экран, шаг, «дневник заполнен», «игра сыграна»;
-// - не уходят: имя, Telegram ID, оценки дневника, ответы анкеты, переписка с Платоном.
+// - не уходят: имя, Telegram ID, оценки дневника, ответы анкеты, ответы Платона.
 // Отдельно (тоже только после согласия, без имени и Telegram ID) на наш сервер уходят тексты вопросов,
-// которые Платон не понял или на которые человек сказал «не то». По ним Платона доучиваем.
+// которые человек написал Платону сам, и как Платон ответил (по базе, ИИ или не понял), а также вопросы,
+// на которые человек сказал «не то». По ним Платона доучиваем. Нажатия на готовые вопросы-кнопки не уходят.
 //
 // Источник (какой пост или рилс привёл человека): ссылка вида t.me/mindlab_store_bot?startapp=<метка>,
 // метка уходит в Метрику как utm_campaign первого экрана.
@@ -76,6 +77,7 @@
     q.forEach(function (x) { if (x[0] === 'hit') doHit(x[1], x[2], x[3]); else doGoal(x[1], x[2], x[3]); });
     doGoal('stats_on', 'Статистика включена');
     sendMiss(true);
+    sendAsked(true);
   }
   function stop() {
     buf = [];
@@ -167,6 +169,7 @@
     },
     'ml-stats': function (o, n) { if (n === 'yes') start(); else if (n === 'no') stop(); return []; },
     'ml-lab-miss': function () { setTimeout(sendMiss, 300); return []; },
+    'mlq-asked': function () { setTimeout(sendAsked, 300); return []; },
   };
   var origSet = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
@@ -176,22 +179,34 @@
     if (watch) { try { WATCH[k](old, String(v)).forEach(function (x) { fromStats(x[0], x[1]); }); } catch (e) {} }
   };
 
-  // ——— вопросы, которые Платон не понял → наш сервер (без имени и Telegram ID) ———
-  // Отправляем только записи, появившиеся после согласия; отметка последней отправленной — ml-q-sent.
-  function sendMiss(init) {
-    if (lsGet('ml-stats') !== 'yes') return;
-    var list = jget(lsGet('ml-lab-miss')) || [];
-    var sent = +lsGet('ml-q-sent') || 0;
-    if (init && !sent) { origSet.call(ls, 'ml-q-sent', String(Date.now())); return; } // старые вопросы не отправляем
-    var fresh = list.filter(function (x) { return x && +x.t > sent && x.q; }).slice(-10);
-    if (!fresh.length) return;
-    try { ls.setItem('ml-q-sent', String(Math.max.apply(null, fresh.map(function (x) { return +x.t; })))); } catch (e) {}
+  // ——— вопросы Платону → наш сервер (без имени и Telegram ID) ———
+  // Отправляем только записи, появившиеся после согласия; отметка последней отправленной — ml-q-sent / mlq-sent.
+  function postQ(items) {
     try {
       fetch(API + '/api/q', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ initData: W.initData, mode: mode(), items: fresh.map(function (x) { return { q: String(x.q).slice(0, 200), kind: x.wrong ? 'wrong' : 'miss' }; }) }),
+        body: JSON.stringify({ initData: W.initData, mode: mode(), items: items }),
       }).catch(function () {});
     } catch (e) {}
+  }
+  function fresh(key, mark, init) {
+    if (lsGet('ml-stats') !== 'yes') return [];
+    var list = jget(lsGet(key)) || [];
+    var sent = +lsGet(mark) || 0;
+    if (init && !sent) { origSet.call(ls, mark, String(Date.now())); return []; } // старые вопросы не отправляем
+    var out = list.filter(function (x) { return x && +x.t > sent && x.q; }).slice(-10);
+    if (out.length) try { ls.setItem(mark, String(Math.max.apply(null, out.map(function (x) { return +x.t; })))); } catch (e) {}
+    return out;
+  }
+  // «Не то» на ответ Платона. Непонятые вопросы теперь приходят из общего списка (sendAsked) с пометкой «не понял».
+  function sendMiss(init) {
+    var items = fresh('ml-lab-miss', 'ml-q-sent', init).filter(function (x) { return x.wrong; });
+    if (items.length) postQ(items.map(function (x) { return { q: String(x.q).slice(0, 200), kind: 'wrong' }; }));
+  }
+  // Все вопросы, которые человек написал Платону сам; a — как ответил: 'ai', 'miss' или 't:<тема из базы>'.
+  function sendAsked(init) {
+    var items = fresh('mlq-asked', 'mlq-sent', init);
+    if (items.length) postQ(items.map(function (x) { return { q: String(x.q).slice(0, 200), kind: 'ask', a: String(x.a || '').slice(0, 90) }; }));
   }
 
   // ——— окно согласия (как в APK, текст под Mini App) ———
@@ -226,7 +241,7 @@
     el.innerHTML = '<div class="ss-card"><div class="ss-k">Один вопрос</div>' +
       '<h2 id="ml-stats-h">Помоги сделать MindLab <b>понятнее</b></h2>' +
       '<p>Приложение будет анонимно отмечать, какие экраны ты открываешь и на каком шаге останавливаешься. Так видно, где людям непонятно, и это место можно переделать.</p>' +
-      '<p>Вопросы, на которые Платон не нашёл ответа, тоже уйдут без имени. По ним мы его доучиваем.</p>' +
+      '<p>Вопросы, которые ты пишешь Платону, тоже уйдут без имени. По ним мы его доучиваем.</p>' +
       '<p class="ss-s">Имя, Telegram-аккаунт, записи дневника и оценки самочувствия к нам не попадают. Выключить можно в любой момент в Профиле.</p>' +
       '<div class="ss-b"><button class="ss-y" type="button">Помочь</button><button class="ss-n" type="button">Не сейчас</button></div></div>';
     var z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;

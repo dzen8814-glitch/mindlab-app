@@ -1,5 +1,5 @@
 # MindLab: выгрузка статистики Mini App для дашборда в Claude.
-# Берёт отчёты Яндекс Метрики (счётчик 114839246) и список вопросов, которые Платон не понял
+# Берёт отчёты Яндекс Метрики (счётчик 114839246) и список вопросов Платону
 # (сервер mindlab-bot, доступ по тому же токену), и пишет JSON-файлы {rows, meta} в папку out.
 # Токен Метрики (только чтение) передаётся через переменную окружения MT и никуда не записывается.
 # Запуск: MT=<токен> python3 mindlab_stats.py out
@@ -116,10 +116,19 @@ for r in dev:
     r['os'] = r.pop('operatingSystemRoot') or 'другое'
 save('devices', dev, 'Яндекс Метрика: операционная система за 30 дней')
 
-# 8. Вопросы, которые Платон не понял (наш сервер, без имён)
+# 8. Вопросы Платону (наш сервер, без имён): все, что люди написали сами, и «не то» на ответ
 req = urllib.request.Request(Q_API, headers={'Authorization': 'OAuth ' + TOKEN, 'User-Agent': 'mindlab-stats/1.0'})
 with urllib.request.urlopen(req, timeout=60) as r:
     qs = json.loads(r.read().decode('utf-8')).get('rows', [])
+def how(r):
+    k, a = r.get('kind'), r.pop('ans', None) or ''
+    if k == 'wrong':
+        return 'ответ не подошёл'
+    if k == 'ask' and a == 'ai':
+        return 'ответил ИИ'
+    if k == 'ask' and a.startswith('t:'):
+        return 'ответ из базы: ' + a[2:]
+    return 'не понял'
 for r in qs:
-    r['kind'] = 'ответ не подошёл' if r.get('kind') == 'wrong' else 'не понял'
-save('questions', qs, 'Сервер mindlab-bot: вопросы, на которые Платон не нашёл ответа (без имени и Telegram ID), последние 500')
+    r['kind'] = how(r)
+save('questions', qs, 'Сервер mindlab-bot: вопросы Платону, которые люди написали сами, и как он ответил (без имени и Telegram ID), последние 2000')
