@@ -100,6 +100,18 @@ const DAILY = `Сейчас ты пишешь короткую заметку д
 - Если в памяти нет «зачем:» и человек в приложении уже 2 дня или больше, можно вместо шага задать один необязательный вопрос: ради чего он всё это начал. Формулируй мягко и добавь, что можно не отвечать. Не чаще одного раза: если в памяти есть «спрашивал зачем», не спрашивай.
 - Если это первая такая заметка (в данных «первая заметка: да»), добавь в конце отдельной фразой, что такие заметки бывают раз в день, и если не нужны, достаточно написать Платону «не пиши первым».
 Без антитез, эмодзи, длинных тире и markdown.`;
+
+const WEEKLY = `Сейчас ты пишешь еженедельный «Разбор недели» для человека в приложении MindLab. Это вдохновляющий, тёплый и простой разбор: немного популярной психологии и нейробиологии, без занудства и без пафоса. Человек должен дочитать его с ощущением «я расту, и понятно, что делать дальше».
+Ответь строго JSON без пояснений и без markdown: {"chapters":[{"title":"...","ps":["...","..."]}, ... ровно 6 глав]}.
+Главы по порядку:
+1. Неделя в одной фразе: заголовок до 60 знаков, сильная фраза про человека по его данным (например «Ты стал человеком, который начинает.»). 1–2 абзаца с конкретными цифрами из данных.
+2. Что происходит в голове: простое объяснение, как формируется привычка (лобная кора и базальные ганглии, автоматизм приходит с повторениями; в исследовании Лалли 2010 года в среднем около 66 дней). Свяжи с его числом дней с главным шагом.
+3. Твоя суперсила: лучшее в его неделе по данным (лучший день, лучший показатель, рост), и как этим пользоваться.
+4. Почему это мотивирует: эффект маленьких побед (Тереза Амабайл, около 12 тысяч дневниковых записей: сильнее всего мотивирует прогресс в важной работе, даже небольшой). Свяжи с числом его дел за неделю.
+5. Где ещё есть запас: одна точка роста по самому низкому показателю и один простой приём на неделю (дыхание с длинным выдохом, сон в одно время, прогулка, телефон вне поля зрения, маленький шаг до обеда).
+6. Вызов на неделю: одна конкретная посильная цель на 7 дней, сформулированная как предложение.
+Каждый абзац до 300 знаков, на «ты», живо и по-человечески. Используй только факты и исследования, названные выше; цифры человека бери только из данных. Если данных мало, мягко скажи об этом и вдохнови начать. Не ставь диагнозов, не стыди за пропуски, не сравнивай с другими людьми, ничего не продавай и не упоминай капсулы. Без противопоставлений вида «не X, а Y», без длинных тире и эмодзи.`;
+
 const clip = (s, n) => String(s || '').slice(0, n);
 // ——— база статей («База биохакинга» Свята), лежит в репозитории приложения ———
 const KB_URL = process.env.KB_URL || 'https://dzen8814-glitch.github.io/mindlab-app/lab/kb.json';
@@ -197,7 +209,7 @@ async function askDeepSeek(b, extra) {
   const messages = [{ role: 'system', content: b._sys || SYSTEM },
     ...history(b).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: buildUser(b, b._arts) },
     ...(extra || []).map(m => ({ role: m.role, content: m.text }))];
-  const body = { model: DS_MODEL, messages, max_tokens: b.kind === 'daily' ? 300 : (DS_THINK === 'off' ? 900 : 4000) };
+  const body = { model: DS_MODEL, messages, max_tokens: b.kind === 'daily' ? 300 : b.kind === 'weekly' ? 2200 : (DS_THINK === 'off' ? 900 : 4000) };
   if (DS_THINK === 'off') { body.thinking = { type: 'disabled' }; body.temperature = 0.3; }
   else { body.thinking = { type: 'enabled' }; body.reasoning_effort = DS_THINK; }
   const r = await fetch('https://api.deepseek.com/chat/completions', {
@@ -270,6 +282,24 @@ module.exports.handler = async (event, context) => {
   if (!token) return json(500, { error: 'no_service_account' });
 
   const day = mskDay();
+  if (b.kind === 'weekly') {
+    try {
+      const n = await counter(token, `counts/${day}/${device}-w`, false);
+      if (n >= 2) return json(429, { error: 'weekly_limit' });
+      b._sys = SYSTEM + '\n\n' + WEEKLY; b._arts = [];
+      const cx = b.ctx || {};
+      const nt = (Array.isArray(cx.notes) ? cx.notes : []).slice(-10).map(x => '- ' + clip(x, 140)).join('\n');
+      b.q = 'Данные человека за недели:\n' + clip(cx.me, 1800) + '\n\nПлатон помнит:\n' + (nt || 'пока ничего') + '\n\nНапиши разбор недели в JSON.';
+      b.ctx = {};
+      let { text, via } = await ask(token, b);
+      const m = String(text || '').match(/\{[\s\S]*\}/);
+      let d = null; try { d = m ? JSON.parse(m[0]) : null; } catch (e) {}
+      if (!d || !Array.isArray(d.chapters) || d.chapters.length !== 6) return json(502, { error: 'format' });
+      const chapters = d.chapters.map(c => ({ title: clip(finish(String(c.title || '')).text, 90), ps: (Array.isArray(c.ps) ? c.ps : []).slice(0, 3).map(p => clip(finish(String(p)).text, 420)) }));
+      await counter(token, `counts/${day}/${device}-w`, true);
+      return json(200, { chapters, via });
+    } catch (e) { console.error('weekly', e); return json(502, { error: 'model' }); }
+  }
   if (b.kind === 'daily') {
     try {
       const n = await counter(token, `counts/${day}/${device}-d`, false);
