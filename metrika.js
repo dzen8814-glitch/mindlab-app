@@ -214,6 +214,7 @@
   function consentSheet() {
     if (sheet || lsGet('ml-stats') || !lsGet('ml-mode') || !COUNTER) return;
     if (window.__mlSplash || cur() === 'menu-setup') return;
+    if (window.MLCalm && !window.MLCalm()) return; // ждём, пока человек освоится (см. tg.js)
     var hello = document.getElementById('ml-lab-hello');
     if ((hello && hello.classList.contains('on')) || document.getElementById('ml-swipe')) { sheetT = setTimeout(consentSheet, 3000); return; }
     var st = document.createElement('style');

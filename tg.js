@@ -203,6 +203,25 @@
   var MOBILE = { ios: 1, android: 1, android_x: 1 };
   var TABS = { 'sg-home': 1, 'sg-catalog': 1, 'sg-diary': 1, 'sg-know': 1, 'sg-profile': 1, 'ch-matrix-sub': 1, 'day1': 1 };
   var swipeT = 0;
+  // ——— «спокойный момент» для подсказок (Биохакер 4.12): не наваливать окна на новичка ———
+  // Подсказки показываются, когда закончено вступление, нет пузыря Платона и человек уже сделал
+  // что-то полезное (схема, дневник, тест) или прошёл хотя бы 4 экрана.
+  var navN = 0;
+  window.addEventListener('hashchange', function () { navN++; });
+  window.MLCalm = function () {
+    if (window.__mlSplash || document.getElementById('ml-bi')) return false;
+    if (window.MLBioIntroPending && window.MLBioIntroPending()) return false;
+    var hello = document.getElementById('ml-lab-hello');
+    if (hello && hello.classList.contains('on')) return false;
+    var ls3 = window.localStorage, useful = false;
+    try {
+      var st = JSON.parse(ls3.getItem('ml-stack') || 'null');
+      var di = JSON.parse(ls3.getItem('ml-diary') || 'null');
+      useful = !!(st && st.inDay) || !!(di && Object.keys(di).length) || !!ls3.getItem('ml-react') || !!ls3.getItem('ml-onb-done');
+    } catch (e) {}
+    return useful || navN >= 4;
+  };
+
   function swipeHint() {
     clearTimeout(swipeT);
     if (!MOBILE[W.platform]) return;
@@ -211,6 +230,7 @@
     if (!TABS[cur()]) return;
     swipeT = setTimeout(function () {
       if (window.__mlSplash || !TABS[cur()]) return;
+      if (window.MLCalm && !window.MLCalm()) { swipeT = setTimeout(swipeHint, 4000); return; }
       var hello = document.getElementById('ml-lab-hello');
       if ((hello && hello.classList.contains('on')) || document.getElementById('ml-stats-sheet')) { swipeT = setTimeout(swipeHint, 4000); return; }
       try { ls2.setItem('ml-tg-swipe', '1'); } catch (e) {}
