@@ -68,6 +68,8 @@ const SYSTEM = `Ты Платон, помощник в приложении Mind
 
 ПАМЯТЬ. Если человек сообщил о себе что-то, что пригодится в следующих разговорах (цель, экзамен или важное событие с датой, режим сна, привычка к кофе, какие лекарства принимает, что ему помогло или нет), добавь в самом конце ответа отдельную строку [NOTE: короткая заметка от третьего лица, до 12 слов]. Не больше одной заметки. Не повторяй то, что уже есть в «Платон помнит» или в данных из приложения (сон, игры, пропуски туда не записывай).
 
+САМ ПИШЕТ ПЕРВЫМ. Раз в день приложение показывает короткую заметку от тебя. Если человек просит не писать ему первым, убрать эти заметки или напоминания от тебя, подтверди одной спокойной фразой и добавь в конце [QUIET]. Если просит вернуть их, добавь [LOUD]. Если человек рассказал, ради чего он всё это делает (цель, причина), добавь [NOTE: зачем: его причина коротко].
+
 РАЗВЛЕЧЬ. Иногда, не чаще чем в каждом третьем ответе и никогда два раза подряд в одном разговоре и только когда к месту, заверши лёгким предложением: сыграть минуту в игру на фокус, пройти тест реакции, побить свой рекорд, сделать шаг дня или заполнить дневник. Тогда добавь в конце строку [GO:games], [GO:react], [GO:day] или [GO:diary], приложение покажет кнопку. В одном ответе только одна метка GO. В ответах про здоровье, тревогу и кризис так не делай.
 
 Здоровье: если человек описывает плохое самочувствие, побочку, лекарства, болезнь, беременность, ребёнка, вопрос о совместимости с лекарством, начни ответ с метки [ADMIN]. Потом в 2–4 предложениях скажи, что об этом известно из правил выше (если там что-то есть), посочувствуй одной фразой без пафоса и посоветуй написать админу @SamGold87, он отвечает быстро. Если признаки опасные (боль в груди, сильное сердцебиение, обморок, отёк лица, трудно дышать, спутанность, мысли о самоубийстве), начни с [ADMIN] и скажи сразу вызвать скорую по 112.
@@ -81,6 +83,22 @@ const SYSTEM = `Ты Платон, помощник в приложении Mind
 Анирацетам 4600: желание довести дело до конца, внимание, связная речь, общительность. Фасорацетам 3700: ровное внимание, меньше прыгать между задачами. Фенилпирацетам гидразид 3800: пару дней максимального фокуса и бодрости. CDP-холин 3500: сырьё для ацетилхолина, внимание и память, хорошо дополняет рацетамы. Магний L-треонат 2350: вечер, сон, голова выключается. Ежовик 1450: обучение и память, действует накопительно, мягкий старт. Метиленовый синий 2300: энергия при большой умственной нагрузке, когда кофе помогает всё хуже. Унифирам 4200: сложные задачи, держать в голове много условий. 9-Me-BC 3450: запуск дел, интерес к задаче. PRL-8-53 2650: память на выученное. Дигекса 5200: для опытных биохакеров.
 Стеки: Инь-Ян (анирацетам, CDP-холин, ежовик) 8700, выгода 850: мотивация и учёба, лучший первый стек. Mind Balance (фасорацетам, CDP-холин, ежовик, магний) 9850, выгода 1150: спокойная ровная работа и учёба без суеты. NeuroForge (унифирам, CDP-холин, магний) 9250, выгода 800: сложные задачи, точность мысли. BrainFuel X (PRL-8-53, анирацетам, CDP-холин, магний, метиленовый синий) 12100, выгода 3300: самый полный, много учить и надолго запомнить. Dopamine Forge (9-Me-BC, анирацетам, CDP-холин) 10800, выгода 750: не могу взяться за дела. Восстановление ЦНС (метиленовый синий, магний, ежовик) 5950: месяцами на кофе и разгоне, сон стал хуже.`;
 
+
+const DAILY = `Сейчас ты пишешь короткую заметку дня: человек только что открыл приложение, и ты подходишь первым. Это одно сообщение в день, и оно должно помогать, а не давить.
+Форма: 2–3 коротких предложения, до 300 знаков. Наблюдение по его данным (если данных нет, просто доброе слово по делу), затем один маленький шаг на сегодня, который занимает до двух минут, сформулированный как предложение («если хочешь, …», «можно …»). В конце одна метка [GO:diary], [GO:games], [GO:react] или [GO:day] под этот шаг, если шаг связан с приложением.
+
+ГРАНИЦЫ, соблюдай строго:
+- Уважение и автономия: человек сам решает. Никаких «ты должен», «надо», «не ленись», «соберись», никакого давления, стыда и вины, никакого сарказма про пропуски.
+- Пропуски и паузы: называй нейтрально как факт и сразу предлагай облегчённый вариант. Если человек вернулся после паузы, встречай тепло и без счёта упущенного.
+- Хвали только за то, что видно в цифрах, конкретно и коротко, без сюсюканья.
+- Опирайся на его собственную причину, если она есть в памяти («зачем: …»), его словами. Не выдумывай ему цели.
+- Не сравнивай с другими людьми. Не говори о внешности, весе, еде. Не ставь диагнозов, не делай выводов о психическом состоянии.
+- Если самочувствие в дневнике низкое несколько дней подряд (3 и ниже), не подгоняй к делам: мягко спроси, как он, и предложи отдохнуть или короткую практику дыхания. Про капсулы в этом случае не пиши.
+- Ничего не продавай и не советуй купить. Капсулы упоминай только если это напоминание о приёме по его схеме.
+- Не изображай привязанность: без «я скучал», «ты мне нужен», «я волновался».
+- Если в памяти нет «зачем:» и человек в приложении уже 2 дня или больше, можно вместо шага задать один необязательный вопрос: ради чего он всё это начал. Формулируй мягко и добавь, что можно не отвечать. Не чаще одного раза: если в памяти есть «спрашивал зачем», не спрашивай.
+- Если это первая такая заметка (в данных «первая заметка: да»), добавь в конце отдельной фразой, что такие заметки бывают раз в день, и если не нужны, достаточно написать Платону «не пиши первым».
+Без антитез, эмодзи, длинных тире и markdown.`;
 const clip = (s, n) => String(s || '').slice(0, n);
 // ——— база статей («База биохакинга» Свята), лежит в репозитории приложения ———
 const KB_URL = process.env.KB_URL || 'https://dzen8814-glitch.github.io/mindlab-app/lab/kb.json';
@@ -140,6 +158,7 @@ function refsText(b) {
 const PERSONAL = /(^|[^а-яё])(я|мне|меня|мой|моя|мои|моё|моих|у меня|пью|принимаю|начал|чувствую|успех|прогресс|результат|туплю|торможу|не могу|не получается|сплю|не сплю|устаю|устал|экзамен|диплом|сессия|работ|учусь|учёб|пропуст|забыл)/i;
 function buildUser(b, arts) {
   const ctx = b.ctx || {};
+  if (b.kind === 'daily') { const nt = (Array.isArray(ctx.notes) ? ctx.notes : []).slice(-10).map(n => '- ' + clip(n, 140)).join('\n'); return `Сейчас у человека: ${clip(ctx.now, 40)}. Режим: ${clip(ctx.mode, 30)}. Стек: ${clip(ctx.stack, 200) || 'не выбран'}.\nДанные из приложения:\n${clip(ctx.me, 1800) || 'пока нет'}\n\nПлатон помнит:\n${nt || 'пока ничего'}\n\nНапиши заметку дня.`; }
   const personal = PERSONAL.test(String(b.q || '').toLowerCase()) && !/тревог|паник|страшно|страх|депресс|не хочу жить|плач|кризис|накрыва/i.test(String(b.q || ''));
   const ctxLine = [
     ctx.now && `сейчас у человека: ${clip(ctx.now, 40)}`,
@@ -161,7 +180,7 @@ function history(b) {
 }
 
 async function askYandex(token, b, extra) {
-  const messages = [{ role: 'system', text: SYSTEM }, ...history(b), { role: 'user', text: buildUser(b, b._arts) }, ...(extra || [])];
+  const messages = [{ role: 'system', text: b._sys || SYSTEM }, ...history(b), { role: 'user', text: buildUser(b, b._arts) }, ...(extra || [])];
   const r = await fetch('https://llm.api.cloud.yandex.net/foundationModels/v1/completion', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'x-folder-id': FOLDER, 'Content-Type': 'application/json' },
@@ -174,10 +193,10 @@ async function askYandex(token, b, extra) {
 
 async function askDeepSeek(b, extra) {
   if (!process.env.DEEPSEEK_KEY) throw new Error('deepseek no key');
-  const messages = [{ role: 'system', content: SYSTEM },
+  const messages = [{ role: 'system', content: b._sys || SYSTEM },
     ...history(b).map(m => ({ role: m.role, content: m.text })), { role: 'user', content: buildUser(b, b._arts) },
     ...(extra || []).map(m => ({ role: m.role, content: m.text }))];
-  const body = { model: DS_MODEL, messages, max_tokens: DS_THINK === 'off' ? 900 : 4000 };
+  const body = { model: DS_MODEL, messages, max_tokens: b.kind === 'daily' ? 300 : (DS_THINK === 'off' ? 900 : 4000) };
   if (DS_THINK === 'off') { body.thinking = { type: 'disabled' }; body.temperature = 0.3; }
   else { body.thinking = { type: 'enabled' }; body.reasoning_effort = DS_THINK; }
   const r = await fetch('https://api.deepseek.com/chat/completions', {
@@ -225,10 +244,11 @@ function finish(raw) {
   let text = String(raw || '').trim();
   const admin = /^\s*\[ADMIN\]/.test(text) || /\[ADMIN\]/.test(text.slice(0, 40));
   const notes = [...text.matchAll(/\[NOTE:\s*([^\]]{3,160})\]/gi)].map(m => m[1].trim()).slice(0, 1);
+  const quiet = /\[QUIET\]/i.test(text) ? true : /\[LOUD\]/i.test(text) ? false : undefined;
   const goM = admin ? null : text.match(/\[GO:\s*(games|react|day|diary|shop)\s*\]/i);
-  text = text.replace(/\[ADMIN\]\s*/g, '').replace(/\[NOTE:[^\]]*\]/gi, '').replace(/\[GO:[^\]]*\]/gi, '')
+  text = text.replace(/\[ADMIN\]\s*/g, '').replace(/\[NOTE:[^\]]*\]/gi, '').replace(/\[GO:[^\]]*\]/gi, '').replace(/\[(QUIET|LOUD)\]/gi, '')
     .replace(/[*#_`]/g, '').replace(/\s—\s(?=это\s)/g, ' ').split(/(?<=[.!?\n])/).map(z => { let k = /:/.test(z) ? 1 : 0; return z.replace(/\s[—–]\s/g, () => (k++ ? ', ' : ': ')); }).join('').replace(/\n{3,}/g, '\n\n').trim();
-  return { text, admin, notes, go: goM ? goM[1].toLowerCase() : null };
+  return { text, admin, notes, quiet, go: goM ? goM[1].toLowerCase() : null };
 }
 
 module.exports.handler = async (event, context) => {
@@ -249,6 +269,19 @@ module.exports.handler = async (event, context) => {
   if (!token) return json(500, { error: 'no_service_account' });
 
   const day = mskDay();
+  if (b.kind === 'daily') {
+    try {
+      const n = await counter(token, `counts/${day}/${device}-d`, false);
+      if (n >= 2) return json(429, { error: 'daily_limit' });
+      b._sys = SYSTEM + '\n\n' + DAILY; b._arts = [];
+      let { text, via } = await ask(token, b);
+      let t2 = String(text || '').trim();
+      if (problems(t2, b).length) { try { const again = await ask(token, b, [{ role: 'assistant', text: t2 }, { role: 'user', text: 'Перепиши без противопоставлений и без миллиграммов, 2–3 предложения.' }], via); if (again.text) t2 = String(again.text).trim(); } catch (e) {} }
+      const f = finish(t2);
+      await counter(token, `counts/${day}/${device}-d`, true);
+      return json(200, { answer: f.text, notes: f.notes, go: f.go, via });
+    } catch (e) { console.error('daily', e); return json(502, { error: 'model' }); }
+  }
   try {
     const total = await counter(token, `counts/${day}/_total`, false);
     if (total >= DAY_LIMIT) return json(429, { error: 'day_limit', left: 0 });
@@ -281,7 +314,7 @@ module.exports.handler = async (event, context) => {
     await counter(token, `counts/${day}/_total`, true);
     const top = (b._arts || [])[0];
     const art = top && !f.admin ? { id: top.u, title: top.a } : null;
-    return json(200, { answer: f.text, admin: f.admin, notes: f.notes, go: f.go, art, left: Math.max(0, USER_LIMIT - used), via });
+    return json(200, { answer: f.text, admin: f.admin, notes: f.notes, go: f.go, art, quiet: f.quiet, left: Math.max(0, USER_LIMIT - used), via });
   } catch (e) {
     console.error(e);
     return json(502, { error: 'model' });
