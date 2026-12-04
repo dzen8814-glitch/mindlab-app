@@ -291,10 +291,14 @@ module.exports.handler = async (event, context) => {
       const nt = (Array.isArray(cx.notes) ? cx.notes : []).slice(-10).map(x => '- ' + clip(x, 140)).join('\n');
       b.q = 'Данные человека за недели:\n' + clip(cx.me, 1800) + '\n\nПлатон помнит:\n' + (nt || 'пока ничего') + '\n\nНапиши разбор недели в JSON.';
       b.ctx = {};
+      const parse = t => { const m = String(t || '').match(/\{[\s\S]*\}/); try { const d = m ? JSON.parse(m[0]) : null; return d && Array.isArray(d.chapters) && d.chapters.length === 6 ? d : null; } catch (e) { return null; } };
+      const flat = d => d.chapters.map(c => String(c.title || '') + '. ' + (Array.isArray(c.ps) ? c.ps.join(' ') : '')).join('\n');
       let { text, via } = await ask(token, b);
-      const m = String(text || '').match(/\{[\s\S]*\}/);
-      let d = null; try { d = m ? JSON.parse(m[0]) : null; } catch (e) {}
-      if (!d || !Array.isArray(d.chapters) || d.chapters.length !== 6) return json(502, { error: 'format' });
+      let d = parse(text);
+      if (!d) return json(502, { error: 'format' });
+      if (ANTI.some(re => re.test(flat(d)))) {
+        try { const again = await ask(token, b, [{ role: 'assistant', text: String(text) }, { role: 'user', text: 'В тексте есть противопоставления вида «не X, а Y», «а не», «не просто». Перепиши эти места прямыми утверждениями и верни тот же JSON целиком.' }], via); const d2 = parse(again.text); if (d2 && !ANTI.some(re => re.test(flat(d2)))) d = d2; } catch (e) {}
+      }
       const chapters = d.chapters.map(c => ({ title: clip(finish(String(c.title || '')).text, 90), ps: (Array.isArray(c.ps) ? c.ps : []).slice(0, 3).map(p => clip(finish(String(p)).text, 420)) }));
       await counter(token, `counts/${day}/${device}-w`, true);
       return json(200, { chapters, via });
