@@ -278,7 +278,9 @@ module.exports.handler = async (event, context) => {
 
     const used = await counter(token, `counts/${day}/${device}`, true);
     await counter(token, `counts/${day}/_total`, true);
-    return json(200, { answer: f.text, admin: f.admin, notes: f.notes, go: f.go, left: Math.max(0, USER_LIMIT - used), via });
+    const top = (b._arts || [])[0];
+    const art = top && !f.admin ? { id: top.u, title: top.a } : null;
+    return json(200, { answer: f.text, admin: f.admin, notes: f.notes, go: f.go, art, left: Math.max(0, USER_LIMIT - used), via });
   } catch (e) {
     console.error(e);
     return json(502, { error: 'model' });
