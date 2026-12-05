@@ -3,6 +3,9 @@
   // подсвечивает то, что там может быть непонятно. Каждый экран один раз,
   // ключ ml-tour-<id> (у Главной ml-tour-home). Приветствие Платона на Главной
   // заменяется знакомством (ml-lab-hello ставится в конце).
+  // С tg-0.17.4: сами открываются только Главная и «Мой стек» (auto). На остальных
+  // экранах Платон один раз мягко предлагает «Подсказать, что здесь?» у своей кнопки.
+  // Два «Пропустить»/«×» подряд → ml-tour-quiet: больше ничего сам не предлагает.
   if (window.MLHomeTour) return;
   function get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
@@ -34,7 +37,7 @@
   // Подсказки по экранам. Шаг: [что подсветить, заголовок, текст]. Если блока нет, шаг пропускается.
   var NAV = '#app nav';
   var TOURS = [
-    { id: 'home', key: 'ml-tour-home', on: ['sg-home'], steps: function (bio) {
+    { id: 'home', key: 'ml-tour-home', auto: 1, on: ['sg-home'], steps: function (bio) {
       var S = [[null, 'Привет! Я <b>Платон</b>', 'Покажу за полминуты, что где на Главной. Дальше спрашивай меня о чём угодно.']];
       if (bio) {
         if ($('#app .ml-start')) S.push(['#app .ml-start a[href="stack-builder.dc.html"]^', 'Начни отсюда', 'Три шага на первый день: отметь стек, самочувствие и пройди тест реакции. Это твоя точка «до», с ней потом сравним курс.']);
@@ -54,13 +57,13 @@
       return S;
     } },
 
-    { id: 'stack-pick', on: ['stack-builder'], when: function () { return !!$({ q: '#app button', txt: 'Собрать схему' }); }, steps: function () { return [
+    { id: 'stack-pick', auto: 1, on: ['stack-builder'], when: function () { return !!$({ q: '#app button', txt: 'Собрать схему' }); }, steps: function () { return [
       [{ q: '#app button', txt: 'Готовый стек', up: 1 }, 'Готовый или свой', 'Купил готовый стек MindLab, выбери его в списке. Брал баночки по отдельности или набор собирали лично под тебя, открой «Свой набор» и отметь каждую.'],
       [{ q: '#app button', txt: 'антидепрессанты' }, 'Если пьёшь лекарства', 'Поставь галочку. Тогда схема проверит опасные сочетания и подскажет, что обсудить с консультантом.'],
       [{ q: '#app button', txt: 'Собрать схему' }, 'Схема по времени', 'Приложение разложит капсулы по времени от твоего подъёма. Время подъёма потом можно поменять.']
     ]; } },
 
-    { id: 'stack-scheme', on: ['stack-builder'], when: function () { return !!$('#app .fin button[aria-label^="Отметить приём"]') || !!$({ q: '#app button', txt: 'Поменять стек' }); }, steps: function () { return [
+    { id: 'stack-scheme', auto: 1, on: ['stack-builder'], when: function () { return !!$('#app .fin button[aria-label^="Отметить приём"]') || !!$({ q: '#app button', txt: 'Поменять стек' }); }, steps: function () { return [
       [{ q: '#app .ml-sv .fin' }, 'Строка приёма', 'Время, что принять и сколько капсул. Нажми на название вещества, и откроется статья о нём. Выпил капсулы, нажми кружок справа.'],
       [{ q: '#app button', txt: 'Указать своё' }, 'Твоё время', 'Встаёшь не в 8 утра? Укажи время подъёма и отбоя, и вся схема сдвинется под тебя.'],
       [{ q: '#app button', txt: 'Изменить' }, 'Твоё время', 'Здесь меняется время подъёма и отбоя. Схема сдвинется под него.'],
@@ -70,8 +73,7 @@
     { id: 'diary', on: ['sg-diary'], steps: function () { return [
       [{ q: '#app .cap', up: 1 }, 'Три шкалы', 'Передвинь каждую от 0 до 10 про сегодняшний день. Сохраняется само.'],
       [{ q: '#app button', txt: 'Ещё 3 шкалы' }, 'По желанию', 'Мотивация, настроение и спокойствие. Можно не трогать, основные три важнее.'],
-      [{ q: '#app button', txt: 'Мой курс' }, 'Мой курс', 'Итог по неделям: как менялись шкалы, приёмы и тесты с начала курса.'],
-      [{ q: '#app button.fx', txt: 'Фокус', up: 1 }, 'График', 'Ниже график по дням. Переключай, какую шкалу смотреть.']
+      [{ q: '#app button', txt: 'Мой курс' }, 'Мой курс', 'Итог по неделям: как менялись шкалы, приёмы и тесты с начала курса.']
     ]; } },
 
     { id: 'catalog', on: ['sg-catalog'], steps: function () { return [
@@ -83,8 +85,7 @@
     { id: 'product', on: ['sg-product', /^p-/], steps: function () { return [
       [{ q: '#app span.h2', txt: 'Что внутри', up: 1 }, 'Что внутри', 'Нажми на баночку, откроется её карточка с подробностями.'],
       [{ q: '#app span.h2', txt: 'Насколько это проверено', next: 1 }, 'Насколько проверено', 'Тут сказано, на ком изучали вещество и насколько крупные были исследования.'],
-      [{ q: '#app a[href="stack-builder.dc.html"]', txt: 'В мой стек' }, 'В мой стек', 'Добавит это в твою схему приёма, и приложение посчитает время.'],
-      [{ q: '#app a[href="sg-order.dc.html"]', txt: 'В заказ' }, 'В заказ', 'Положит в заказ. Оформить его можно через админа в Telegram.']
+      [{ q: '#app a[href="stack-builder.dc.html"]', txt: 'В мой стек' }, 'В мой стек', 'Добавит это в твою схему приёма, и приложение посчитает время.']
     ]; } },
 
     { id: 'know', on: ['sg-know'], steps: function () { return [
@@ -94,8 +95,7 @@
 
     { id: 'profile', on: ['sg-profile'], steps: function () { return [
       [{ q: '#app a[href="sg-diary.dc.html"]', up: 1 }, 'Мой прогресс', 'Сколько дней ты с MindLab, сколько приёмов отмечено и как идёт дневник.'],
-      [{ q: '#app a[href="reminders.dc.html"]' }, 'Напоминания', 'Колокольчик: напоминания о капсулах и о дневнике. Их присылает бот MindLab в Telegram.'],
-      [{ q: '#app a[href="menu-setup.dc.html"]' }, 'Режим', 'Здесь тоже можно сменить режим приложения.']
+      [{ q: '#app a[href="reminders.dc.html"]' }, 'Напоминания', 'Колокольчик: напоминания о капсулах и о дневнике. Их присылает бот MindLab в Telegram.']
     ]; } },
 
     { id: 'reminders', on: ['reminders'], steps: function () { return [
@@ -133,6 +133,7 @@
     for (var i = 0; i < TOURS.length; i++) {
       var T = TOURS[i];
       if (!matches(T, s) || get(keyOf(T))) continue;
+      if (!T.auto && get('ml-tour-quiet') && !window.__mlTourForce) continue;
       if (T.when && !T.when()) continue;
       return T;
     }
@@ -238,6 +239,7 @@
   function close(how) {
     if (!root) return;
     set(keyOf(T), '1');
+    skips(how === 'skip');
     if (T.id === 'home') {
       var d = new Date(), dk = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
       if (!get('ml-lab-hello')) set('ml-lab-hello', dk);
@@ -271,12 +273,64 @@
     go(0);
   }
 
+  // Два отказа подряд (Пропустить или ×) — больше не предлагаем подсказки сами
+  function skips(no) {
+    if (!no) { set('ml-tour-no', '0'); return; }
+    var n = (+get('ml-tour-no') || 0) + 1; set('ml-tour-no', String(n));
+    if (n >= 2) { set('ml-tour-quiet', '1'); ev('all', 'quiet', 0); }
+  }
+
+  // Мягкое предложение у кнопки Платона: «Подсказать, что здесь?»
+  var offer = null, offT = 0;
+  var OCSS = '#ml-tof{position:fixed;z-index:2147480900;max-width:250px;box-sizing:border-box;padding:12px 12px 10px 14px;border-radius:18px;background:rgba(18,24,30,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#E6E8EA;font-family:Geist,system-ui,sans-serif;box-shadow:0 14px 34px rgba(0,0,0,.55),0 0 0 1px rgba(0,209,230,.45);opacity:0;transform:translateY(8px) scale(.96);transform-origin:100% 100%;transition:opacity .4s,transform .5s cubic-bezier(.16,1,.3,1)}' +
+    '#ml-tof.on{opacity:1;transform:none}' +
+    '#ml-tof .ot{font-size:14.5px;line-height:1.35;font-weight:500}#ml-tof .ot b{color:#00D1E6;font-weight:600}' +
+    '#ml-tof .on2{display:block;margin-top:2px;font:500 10px "Geist Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#7C838C}' +
+    '#ml-tof .or{display:flex;gap:6px;margin-top:8px;align-items:center}' +
+    '#ml-tof button{font:inherit;cursor:pointer;border:0;min-height:40px;border-radius:999px}' +
+    '#ml-tof .oy{padding:0 16px;background:#00D1E6;color:#0D0F12;font:600 11px "Geist Mono",monospace;letter-spacing:.1em;text-transform:uppercase}' +
+    '#ml-tof .ox{padding:0 10px;background:none;color:#7C838C;font:500 10.5px "Geist Mono",monospace;letter-spacing:.1em;text-transform:uppercase}' +
+    '#ml-tof:after{content:"";position:absolute;right:22px;bottom:-6px;width:12px;height:12px;background:rgba(18,24,30,.94);transform:rotate(45deg);box-shadow:1px 1px 0 rgba(0,209,230,.45)}' +
+    '@media (prefers-reduced-motion:reduce){#ml-tof{transition:none}}';
+  function hideOffer(how) {
+    clearTimeout(offT);
+    if (!offer) return;
+    var o = offer; offer = null;
+    o.classList.remove('on');
+    setTimeout(function () { if (o.parentNode) o.parentNode.removeChild(o); }, 420);
+    if (how) ev(o.dataset.id, how, 0);
+  }
+  function showOffer(t) {
+    var fab = document.getElementById('ml-lab-fab');
+    if (!seen(fab)) return;
+    var S0 = t.steps(isBio()).filter(function (s) { return !s[0] || $(s[0]); });
+    if (!S0.length) return;
+    set(keyOf(t), '1'); // предлагаем на экране один раз; можно открыть снова через MLHomeTour()
+    if (!document.getElementById('ml-tof-css')) { var st = document.createElement('style'); st.id = 'ml-tof-css'; st.textContent = OCSS; document.head.appendChild(st); }
+    var o = document.createElement('div'); o.id = 'ml-tof'; o.dataset.id = t.id; o.setAttribute('role', 'status');
+    o.innerHTML = '<div class="ot">Подсказать, <b>что здесь</b>?</div><span class="on2">Платон · ' + (S0.length > 1 ? S0.length + ' коротких шага' : 'одна подсказка') + '</span>';
+    var r = document.createElement('div'); r.className = 'or';
+    var y = document.createElement('button'); y.type = 'button'; y.className = 'oy'; y.textContent = 'Покажи';
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'ox'; x.textContent = 'Не надо'; x.setAttribute('aria-label', 'Не надо подсказок');
+    y.onclick = function () { hideOffer('offer_yes'); skips(false); open(t); };
+    x.onclick = function () { hideOffer('offer_no'); skips(true); };
+    r.appendChild(y); r.appendChild(x); o.appendChild(r);
+    document.body.appendChild(o);
+    var fr = fab.getBoundingClientRect(), vw = window.innerWidth;
+    o.style.right = Math.max(10, vw - fr.right) + 'px';
+    o.style.bottom = Math.max(10, window.innerHeight - fr.top + 12) + 'px';
+    offer = o; at = scr(); ev(t.id, 'offer', 0);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { o.classList.add('on'); }); });
+    offT = setTimeout(function () { hideOffer('offer_timeout'); }, 9000);
+  }
+
   function check() {
-    if (root || window.__mlSplash) return;
+    if (root || offer || window.__mlSplash) return;
     if (window.MLBioIntroPending && window.MLBioIntroPending()) return;
     if (document.getElementById('ml-bi')) return;
     if (document.querySelector('#ml-pl-day.on')) return;
-    var t = pick(); if (t) open(t);
+    var t = pick(); if (!t) return;
+    if (t.auto || window.__mlTourForce) { window.__mlTourForce = 0; open(t); } else showOffer(t);
   }
   var t0 = 0;
   function later(ms) { clearTimeout(t0); t0 = setTimeout(check, ms); }
@@ -287,9 +341,10 @@
   window.MLHomeTour = function () {
     var s = scr();
     TOURS.forEach(function (x) { if (matches(x, s)) { try { window.localStorage.removeItem(keyOf(x)); } catch (e) {} } });
+    window.__mlTourForce = 1; hideOffer();
     later(50);
   };
-  window.addEventListener('hashchange', function () { if (root && scr() !== at) close('left'); later(1300); });
+  window.addEventListener('hashchange', function () { if (root && scr() !== at) close('left'); if (offer && scr() !== at) hideOffer('offer_left'); later(1300); });
   // экран «Мой стек» меняет вид без смены адреса (выбор → схема)
   document.addEventListener('click', function (e) { if (!root && e.target && e.target.closest && e.target.closest('#app button')) later(1300); }, true);
   window.addEventListener('ml-splash-done', function () { later(1300); });
