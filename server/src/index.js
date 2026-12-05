@@ -357,7 +357,9 @@ export default {
       try { return await listQuestions(req, env); } catch (e) { return json({ ok: false }, 500); }
     }
     if (url.pathname === '/health') {
-      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook: hookOk });
+      let hook = null;
+      try { const i = await tgApi(env, 'getWebhookInfo', {}); hook = !!(i.j && i.j.result && i.j.result.url === HOOK_URL); } catch (e) {}
+      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook });
     }
     return new Response('MindLab bot server', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   },
