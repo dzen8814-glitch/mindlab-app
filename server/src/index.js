@@ -6,6 +6,9 @@
 //    kind: "daily" — ежедневные (h:m в часовом поясе человека), "stock" — разовые (at, ISO-время).
 // 2) Раз в минуту (cron) сервер находит, кому пора, и шлёт сообщение от бота
 //    с кнопкой «Открыть MindLab», которая открывает нужный экран приложения.
+// 3) В напоминании о приёме (101–104) есть кнопка «✓ Принял». Нажатие приходит на /tg (вебхук бота),
+//    отметка пишется в таблицу tk, сообщение меняется на «Отмечено» и короткую заметку Платона.
+//    Приложение при открытии забирает новые отметки через POST /api/taken и дописывает их в ml-taken.
 
 const APP_URL = 'https://dzen8814-glitch.github.io/mindlab-app/';
 const ALLOWED_ORIGIN = 'https://dzen8814-glitch.github.io';
@@ -17,6 +20,15 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS rem (
   tz TEXT, h INTEGER, m INTEGER, at INTEGER,
   title TEXT, body TEXT, go TEXT, last_sent INTEGER DEFAULT 0,
   PRIMARY KEY (user_id, kind, rid))`;
+
+// Отметки приёма, сделанные кнопкой в боте (slot: f утро, b завтрак, l обед, n вечер; day как в приложении: Y-M-D).
+const SCHEMA_TK = `CREATE TABLE IF NOT EXISTS tk (
+  user_id INTEGER NOT NULL, day TEXT NOT NULL, slot TEXT NOT NULL, hm TEXT, at INTEGER,
+  PRIMARY KEY (user_id, day, slot))`;
+// Дни, когда в приложении была хоть одна отметка приёма (только для подсчёта серии в заметке Платона).
+const SCHEMA_TKD = `CREATE TABLE IF NOT EXISTS tkd (user_id INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (user_id, day))`;
+const TK_KEEP_DAYS = 40;
+const SLOT_BY_RID = { 101: 'f', 102: 'b', 103: 'l', 104: 'n' };
 
 const SCHEMA_DIAG = `CREATE TABLE IF NOT EXISTS diag (
   user_id INTEGER PRIMARY KEY, platform TEXT, version TEXT, home TEXT, build TEXT, at INTEGER)`;
@@ -30,9 +42,11 @@ const Q_KEEP_DAYS = 90;
 const Q_MAX_PER_CALL = 10;
 
 let schemaReady = false;
+let hookOk = null; // настроен ли вебхук бота на этот сервер (кнопка «Принял»)
 async function ensureSchema(env) {
   if (schemaReady) return;
-  await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_DIAG), env.DB.prepare(SCHEMA_Q)]);
+  await env.DB.batch([env.DB.prepare(SCHEMA), env.DB.prepare(SCHEMA_DIAG), env.DB.prepare(SCHEMA_Q),
+    env.DB.prepare(SCHEMA_TK), env.DB.prepare(SCHEMA_TKD)]);
   // столбец ans добавлен позже; если он уже есть, ALTER падает — это нормально
   try { await env.DB.prepare('ALTER TABLE q ADD COLUMN ans TEXT').run(); } catch (e) {}
   schemaReady = true;
@@ -161,18 +175,114 @@ function localMinutes(tz, date) {
   return h * 60 + m;
 }
 
-async function sendMessage(env, chatId, r) {
-  const text = r.body ? `${r.title}\n\n${r.body}` : r.title;
-  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text: text || 'Напоминание MindLab',
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть MindLab', web_app: { url: APP_URL + '#' + (r.go || 'sg-home') } }]] },
-    }),
+// День и время человека в его часовом поясе, в формате приложения: «2026-12-5» и «08:03».
+export function localDay(tz, date) {
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone: validTz(tz || 'UTC'), year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+  const g = (k) => f.find((x) => x.type === k).value;
+  return { day: `${Number(g('year'))}-${Number(g('month'))}-${Number(g('day'))}`, hm: `${g('hour')}:${g('minute')}` };
+}
+const openBtn = (go) => ({ text: 'Открыть MindLab', web_app: { url: APP_URL + '#' + (go || 'sg-home') } });
+
+async function tgApi(env, method, payload) {
+  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
   });
+  let j = null; try { j = await res.json(); } catch (e) {}
+  return { status: res.status, j };
+}
+
+async function sendMessage(env, chatId, r, now = Date.now()) {
+  const text = r.body ? `${r.title}\n\n${r.body}` : r.title;
+  const rows = [];
+  // кнопка «Принял» — только у напоминаний о приёме и только когда вебхук бота настроен на этот сервер
+  if (SLOT_BY_RID[r.rid] && env.__hook) rows.push([{ text: '✓ Принял', callback_data: `tk:${r.rid}:${localDay(r.tz, new Date(now)).day}` }]);
+  rows.push([openBtn(r.go)]);
+  const res = await tgApi(env, 'sendMessage', { chat_id: chatId, text: text || 'Напоминание MindLab', reply_markup: { inline_keyboard: rows } });
   return res.status;
+}
+
+// ——— вебхук бота: нажатие «✓ Принял» ———
+const HOOK_URL = 'https://mindlab-bot.dzen8814.workers.dev/tg';
+async function hookSecret(token) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mindlab-hook:' + token)));
+  return [...h].slice(0, 24).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+// Вебхук ставим только если у бота его нет совсем: чужой адрес не трогаем.
+async function ensureHook(env) {
+  const info = await tgApi(env, 'getWebhookInfo', {});
+  const url = info.j && info.j.result ? info.j.result.url || '' : null;
+  if (url === HOOK_URL) return true;
+  if (url !== '') return false;
+  const set = await tgApi(env, 'setWebhook', { url: HOOK_URL, secret_token: await hookSecret(env.BOT_TOKEN), allowed_updates: ['callback_query'] });
+  return !!(set.j && set.j.ok);
+}
+
+// Сколько дней подряд (по сегодня включительно) есть отметки приёма: из бота и из приложения.
+export function streakOf(days, today) {
+  const set = new Set(days);
+  const [y, m, d] = today.split('-').map(Number);
+  let n = 0;
+  for (let i = 0; i < 400; i++) {
+    const x = new Date(Date.UTC(y, m - 1, d - i));
+    const k = `${x.getUTCFullYear()}-${x.getUTCMonth() + 1}-${x.getUTCDate()}`;
+    if (!set.has(k)) break;
+    n++;
+  }
+  return n;
+}
+// Короткая заметка Платона под отметкой. Без ИИ, по серии дней и времени приёма.
+export function platonNote(n, slot) {
+  if (n >= 30) return `Платон: ${n} дней подряд с отметками. Месяц курса позади, загляни в «Мой курс», там итог.`;
+  if (n === 21) return 'Платон: три недели подряд. Самое время сравнить шкалы дневника с первой неделей.';
+  if (n === 14) return 'Платон: две недели подряд без пропусков. Изменения обычно становятся заметны как раз к этому времени.';
+  if (n === 7) return 'Платон: неделя подряд с отметками. Хороший темп.';
+  if (slot === 'n') return n > 1 ? `Платон: ${n}-й день подряд. Перед сном отметь три шкалы в дневнике, это 15 секунд.` : 'Платон: записал. Перед сном отметь три шкалы в дневнике, это 15 секунд.';
+  if (n > 1) return `Платон: ${n}-й день подряд с отметками.`;
+  return 'Платон: записал. В приложении эта отметка тоже появится.';
+}
+
+async function onCallback(env, cq) {
+  const m = /^tk:(\d{3}):(\d{4}-\d{1,2}-\d{1,2})$/.exec(String(cq.data || ''));
+  const uid = cq.from && cq.from.id;
+  if (!m || !uid || !SLOT_BY_RID[m[1]]) { await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id }); return; }
+  const rid = Number(m[1]), slot = SLOT_BY_RID[rid], day = m[2], now = Date.now();
+  await ensureSchema(env);
+  const rem = await env.DB.prepare('SELECT tz, go FROM rem WHERE user_id = ? AND kind = ? AND rid = ?').bind(uid, 'daily', rid).first();
+  const tz = (rem && rem.tz) || 'UTC';
+  const hm = localDay(tz, new Date(now)).hm;
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO tk (user_id, day, slot, hm, at) VALUES (?,?,?,?,?)').bind(uid, day, slot, hm, now).run();
+  const fresh = !!(ins && ins.meta && ins.meta.changes);
+  const { results } = await env.DB.prepare('SELECT day FROM tk WHERE user_id = ? UNION SELECT day FROM tkd WHERE user_id = ?').bind(uid, uid).all();
+  const n = streakOf((results || []).map((x) => x.day), localDay(tz, new Date(now)).day);
+  await tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: fresh ? 'Отмечено' : 'Уже отмечено' });
+  if (!fresh || !cq.message) return;
+  const base = String(cq.message.text || '').slice(0, 3000);
+  await tgApi(env, 'editMessageText', {
+    chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+    text: `${base}\n\n✓ Отмечено в ${hm}\n${platonNote(n, slot)}`,
+    reply_markup: { inline_keyboard: [[openBtn((rem && rem.go) || 'sg-home')]] },
+  });
+}
+
+async function onHook(req, env) {
+  if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await hookSecret(env.BOT_TOKEN))) return new Response('no', { status: 403 });
+  let up; try { up = await req.json(); } catch (e) { return new Response('ok'); }
+  try { if (up && up.callback_query) await onCallback(env, up.callback_query); } catch (e) {}
+  return new Response('ok');
+}
+
+// Приложение при открытии: присылает дни со своими отметками (для серии) и забирает отметки из бота новее since.
+async function syncTaken(req, env) {
+  let body;
+  try { body = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+  const user = await checkInitData(body.initData, env.BOT_TOKEN);
+  if (!user || !user.id) return json({ ok: false, reason: 'auth' }, 403);
+  await ensureSchema(env);
+  const days = (Array.isArray(body.days) ? body.days : []).slice(0, 40).map((d) => String(d)).filter((d) => /^\d{4}-\d{1,2}-\d{1,2}$/.test(d));
+  if (days.length) await env.DB.batch(days.map((d) => env.DB.prepare('INSERT OR IGNORE INTO tkd (user_id, day) VALUES (?,?)').bind(user.id, d)));
+  const since = Math.max(0, Number(body.since) || 0);
+  const { results } = await env.DB.prepare('SELECT day, slot, hm, at FROM tk WHERE user_id = ? AND at > ? ORDER BY at LIMIT 200').bind(user.id, since).all();
+  return json({ ok: true, rows: results || [], hook: !!env.__hook });
 }
 
 // Что пора отправить в момент now (чистая функция — её проверяет тест).
@@ -196,12 +306,22 @@ async function tick(env, now) {
   if (new Date(now).getUTCMinutes() === 7) {
     await env.DB.prepare('DELETE FROM q WHERE at < ?').bind(now - Q_KEEP_DAYS * 24 * 3600 * 1000).run();
   }
+  const min = new Date(now).getUTCMinutes();
+  if (min === 7) {
+    const old = now - TK_KEEP_DAYS * 24 * 3600 * 1000;
+    await env.DB.batch([env.DB.prepare('DELETE FROM tk WHERE at < ?').bind(old)]);
+  }
   const { results } = await env.DB.prepare(
     "SELECT * FROM rem WHERE kind = 'daily' OR (kind = 'stock' AND at <= ? AND last_sent = 0)").bind(now).all();
   const toSend = due(results || [], now);
+  // вебхук проверяем раз в час и перед отправкой напоминаний о приёме
+  if (hookOk === null || min === 3 || (toSend.some((r) => SLOT_BY_RID[r.rid]) && !hookOk)) {
+    try { hookOk = await ensureHook(env); } catch (e) { hookOk = false; }
+  }
+  env.__hook = !!hookOk;
   const updates = [];
   for (const r of toSend) {
-    const status = await sendMessage(env, r.user_id, r);
+    const status = await sendMessage(env, r.user_id, r, now);
     if (status === 403) {
       // человек заблокировал бота или не разрешил ему писать — убираем его напоминания
       updates.push(env.DB.prepare('DELETE FROM rem WHERE user_id = ?').bind(r.user_id));
@@ -221,6 +341,12 @@ export default {
     if (url.pathname === '/api/reminders' && req.method === 'POST') {
       try { return await saveReminders(req, env); } catch (e) { return json({ ok: false, reason: 'error' }, 500); }
     }
+    if (url.pathname === '/tg' && req.method === 'POST') {
+      return await onHook(req, env);
+    }
+    if (url.pathname === '/api/taken' && req.method === 'POST') {
+      try { env.__hook = !!hookOk; return await syncTaken(req, env); } catch (e) { return json({ ok: false }, 500); }
+    }
     if (url.pathname === '/api/diag' && req.method === 'POST') {
       try { return await saveDiag(req, env); } catch (e) { return json({ ok: false }, 500); }
     }
@@ -231,7 +357,7 @@ export default {
       try { return await listQuestions(req, env); } catch (e) { return json({ ok: false }, 500); }
     }
     if (url.pathname === '/health') {
-      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB });
+      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook: hookOk });
     }
     return new Response('MindLab bot server', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   },

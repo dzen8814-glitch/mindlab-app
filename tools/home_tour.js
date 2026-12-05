@@ -336,7 +336,10 @@
   function later(ms) { clearTimeout(t0); t0 = setTimeout(check, ms); }
 
   // Главная: приветствие Платона ждёт, пока не пройдено знакомство с ней
-  window.MLTourPending = function () { return (!!root && T && T.id === 'home') || (!get('ml-tour-home') && !!get('ml-mode') && scr() === 'sg-home'); };
+  // и на экранах первого входа «Помощника» (концепция, анкета, День 0), чтобы облачко не закрывало текст:
+  // там Платон уже виден кнопкой «Спросить», а знакомится он на Главной.
+  var FIRST = { 'help-intro': 1, 'onboarding': 1, 'intro-day0': 1 };
+  window.MLTourPending = function () { return (!!root && T && T.id === 'home') || (!get('ml-tour-home') && !!get('ml-mode') && (scr() === 'sg-home' || !!FIRST[scr()])); };
   // Повтор подсказок текущего экрана (например, из Платона): MLHomeTour()
   window.MLHomeTour = function () {
     var s = scr();

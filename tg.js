@@ -351,5 +351,47 @@
   } catch (e) {}
   window.addEventListener('hashchange', homeSync);
 
-  restore(function () { boot(); setTimeout(syncBack, 300); setTimeout(swipeHint, 1500); setTimeout(homeSync, 600); });
+
+  // ——— отметки приёма из бота (кнопка «✓ Принял» в напоминании) ———
+  // При запуске и при возврате в приложение: отдаём серверу дни со своими отметками (для серии
+  // в заметке Платона) и забираем отметки, сделанные в боте, новее прошлой синхронизации.
+  // Снятая в приложении отметка назад не вернётся: сервер отдаёт только то, что новее ml-tk-since.
+  function takenSync(done) {
+    var fin = false;
+    function end(ch) { if (!fin) { fin = true; done && done(ch); } }
+    setTimeout(function () { end(false); }, 1500);
+    try {
+      var tk = JSON.parse(ls.getItem('ml-taken') || '{}') || {};
+      var since = Number(ls.getItem('ml-tk-since') || 0) || 0;
+      var days = Object.keys(tk).filter(function (d) { return tk[d] && Object.keys(tk[d]).length; }).slice(-30);
+      fetch(API + '/api/taken', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: W.initData, since: since, days: days }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || !j.ok) return end(false);
+          var rows = Array.isArray(j.rows) ? j.rows : [], ch = false, cur2 = JSON.parse(ls.getItem('ml-taken') || '{}') || {};
+          rows.forEach(function (x) {
+            if (!x || !/^\d{4}-\d{1,2}-\d{1,2}$/.test(x.day) || !/^[fbln]$/.test(x.slot)) return;
+            cur2[x.day] = cur2[x.day] || {};
+            if (!cur2[x.day][x.slot]) { cur2[x.day][x.slot] = String(x.hm || '').slice(0, 5) || '00:00'; ch = true; }
+            if (x.at > since) since = x.at;
+          });
+          if (ch) ls.setItem('ml-taken', JSON.stringify(cur2));
+          if (rows.length) ls.setItem('ml-tk-since', String(since));
+          end(ch);
+        })
+        .catch(function () { end(false); });
+    } catch (e) { end(false); }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !window.__mlBooted) return;
+    takenSync(function (ch) {
+      if (!ch) return;
+      var c = cur();
+      // перерисовать экран, где видны отметки
+      if (c === 'sg-home' || c === 'stack-builder' || c === 'sg-diary') { try { window.dispatchEvent(new HashChangeEvent('hashchange')); } catch (e) {} }
+    });
+  });
+
+  restore(function () { takenSync(function () { boot(); setTimeout(syncBack, 300); setTimeout(swipeHint, 1500); setTimeout(homeSync, 600); }); });
 })();
