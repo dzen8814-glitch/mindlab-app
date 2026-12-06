@@ -91,7 +91,7 @@
   function run() {
     if (!ready()) return;
     busy = true;
-    var hh = new Date().getHours(), now = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][new Date().getDay()] + ' ' + pad(hh) + ':' + pad(new Date().getMinutes()) + (hh < 12 ? ', утро' : hh < 18 ? ', день' : ', вечер');
+    var hh = new Date().getHours(), now = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][new Date().getDay()] + ' ' + new Date().getDate() + '.' + (new Date().getMonth() + 1) + ' ' + pad(hh) + ':' + pad(new Date().getMinutes()) + (hh < 12 ? ', утро' : hh < 18 ? ', день' : ', вечер');
     var notes = (get('ml-lab-notes') || []).map(function (x) { return x && x.t || x; }).filter(Boolean).slice(-10);
     var stack = get('ml-stack'); stack = stack ? (typeof stack === 'string' ? stack : JSON.stringify(stack)).slice(0, 200) : '';
     var body = { device: dev(), kind: 'daily', q: 'заметка дня', history: [], refs: [], ctx: { now: now, mode: get('ml-mode') === 'bio' ? 'Биохакер' : 'Помощник', stack: stack, me: me(), notes: notes } };
