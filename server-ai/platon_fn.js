@@ -363,6 +363,8 @@ module.exports.handler = async (event, context) => {
     f.text = f.text.replace(/[:,]\s*$/, '.');
     if (/тревог|паник|страшно|страх|депресс|не хочу жить|плач|кризис|накрыва/i.test(String(b.q))) f.go = null;
     if (appQ && f.go === 'shop') f.go = null;
+    // «последний приём за день до события» читается как «пьём накануне»; правило: накануне уже не пьём
+    f.text = f.text.replace(/[Пп]оследний при[её]м\s+за день до (события|праздника|свадьбы|вечеринки)/g, (m, w) => (m[0] === 'П' ? 'З' : 'з') + 'а день до ' + w + ' капсулы уже не пьём');
 
     const used = await counter(token, `counts/${day}/${device}`, true);
     await counter(token, `counts/${day}/_total`, true);
