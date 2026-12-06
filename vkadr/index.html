@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>В кадр · 14 дней</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: спокойный тренер, коротко, без лозунгов
+   IDEA: карманное приложение-тренажёр, как Soft Graphite Glass у MindLab-приложения
+   PICTURE: туманный графитовый фон с дымом, кругами и пиксельными блоками; кольцо прогресса
+   COLOUR and TYPE: графит, стекло, циан #5fe3f0; Manrope
+   LAYOUT: одна колонка до 480px, нижняя навигация, шторки-мастера на весь экран */
+:root{color-scheme:dark;--bg:#0D0F12;--ink:#E6E8EA;--mute:#93a0a6;--cy:#7ff0fb;--cy2:#3cc6d6;--glass:rgba(255,255,255,.055);--line:rgba(255,255,255,.1)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,-apple-system,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+</head>
+<body>
+<style>
+.sky{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0D0F12;pointer-events:none}
+.sky .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.3px);background-size:9px 9px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.15) 0%,#000 55%);mask-image:linear-gradient(180deg,rgba(0,0,0,.15) 0%,#000 55%)}
+.sky .art{position:absolute;top:-60px;right:-120px;width:470px;opacity:.85;-webkit-mask-image:linear-gradient(180deg,#000 35%,transparent 92%);mask-image:linear-gradient(180deg,#000 35%,transparent 92%)}
+@media(min-width:600px){.sky .art{right:calc(50% - 410px)}}
+.sky .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,15,18,.75) 0%,rgba(13,15,18,.15) 60%,rgba(13,15,18,0) 100%)}
+.app{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:calc(20px + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)) 16px calc(110px + var(--tg-safe-area-inset-bottom,0px));min-height:100vh}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+h1{font-size:32px;line-height:1.05;margin:6px 0 4px;font-weight:700;text-wrap:balance}
+h2{font-size:22px;line-height:1.15;margin:0 0 10px;font-weight:700}
+h3{font-size:17px;margin:0 0 6px;font-weight:600}
+.mute{color:var(--mute)}.small{font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.07);cursor:pointer;font-weight:600}
+.btn.pri{background:linear-gradient(180deg,var(--cy),var(--cy2));color:#06272b;border:0}
+.btn.wide{width:100%}
+.btn:focus-visible,.tile:focus-visible,.day:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+</style>
+
+<div class="sky" aria-hidden="true"><div class="dots"></div><img class="art" src="img/bg.jpg" alt=""><div class="shade"></div>
+</div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:14px;align-items:center;padding:28px 4px 18px;margin-top:8px}
+.ring{width:130px;height:130px;position:relative;border-radius:50%;background:rgba(13,15,18,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:700;text-align:center;line-height:1}
+.ring b small{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.stat{padding:14px}
+.stat .n{font-size:28px;font-weight:700}
+.stat .row{display:flex;gap:8px;margin-top:6px}
+.stat .row button{flex:1;min-height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer;font-weight:700}
+.days{display:grid;gap:8px;margin-top:12px}
+.day{display:grid;grid-template-columns:44px minmax(0,1fr) 20px;gap:12px;align-items:center;padding:12px 14px;text-align:left;width:100%;cursor:pointer;border-radius:18px}
+.day .num{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:700;background:rgba(255,255,255,.06)}
+.day.done .num{background:var(--cy);color:#06272b}
+.day.now{border-color:var(--cy)}
+.day .t{font-weight:600}
+</style>
+
+<main class="app" id="app">
+  <p class="mute small">Загрузка…</p>
+</main>
+
+<style>
+.nav{position:fixed;left:50%;bottom:calc(14px + var(--tg-safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(448px,calc(100% - 24px));padding:6px}
+.nav button{min-height:50px;border:0;border-radius:16px;background:transparent;cursor:pointer;font-weight:600;color:var(--mute)}
+.nav button.on{background:rgba(95,227,240,.14);color:var(--cy)}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(8,10,11,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:none;overflow-y:auto}
+.sheet.open{display:block}
+.sheet .in{max-width:480px;margin:0 auto;padding:calc(18px + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)) 16px calc(40px + var(--tg-safe-area-inset-bottom,0px));min-height:100%}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.x{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer;font-size:20px}
+.card{padding:18px;margin:12px 0}
+.card p{margin:0 0 10px}.card p:last-child{margin:0}
+.check{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.check:last-child{border:0}
+.box{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-weight:700}
+.check.on .box{background:var(--cy);border-color:var(--cy);color:#06272b}
+.check.on span{color:var(--mute)}
+label.f{display:block;margin:12px 0 6px;font-weight:600;font-size:14px}
+input[type=text],input[type=number],textarea,select{width:100%;min-height:48px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:16px}
+textarea{min-height:96px;resize:vertical}
+.scale{display:flex;align-items:center;gap:12px}
+.scale input{flex:1;accent-color:var(--cy);height:44px}
+.scale output{width:52px;text-align:right;font-size:26px;font-weight:700;color:var(--cy)}
+.phrase{margin-top:12px;padding:14px;border-radius:14px;background:rgba(95,227,240,.1);border:1px solid rgba(95,227,240,.3)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tile{padding:16px;text-align:left;cursor:pointer;min-height:118px;border-radius:20px;display:flex;flex-direction:column;gap:4px}
+.tile b{font-size:17px}.tile.sos{grid-column:1/-1;min-height:0;background:linear-gradient(135deg,rgba(95,227,240,.22),rgba(95,227,240,.05));border-color:rgba(95,227,240,.4)}
+.prog{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0 16px}
+.prog i{display:block;height:100%;background:var(--cy)}
+.hint{font-size:14px;color:var(--mute);margin-top:8px}
+.hint li{margin:4px 0}
+.opts{display:grid;gap:8px;margin-top:12px}
+.acts{display:flex;gap:10px;margin-top:18px}.acts .btn{flex:1}
+.entry{padding:14px;margin:8px 0}
+.entry .h{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.big{font-size:44px;font-weight:700;color:var(--cy);text-align:center;margin:8px 0}
+.breath{width:200px;height:200px;margin:30px auto;border-radius:50%;background:radial-gradient(circle,rgba(95,227,240,.5),rgba(95,227,240,.08));border:1px solid rgba(95,227,240,.5);transform:scale(.55);transition:transform 4s ease-in-out}
+.flip{padding:16px;margin:8px 0;cursor:pointer;width:100%;text-align:left;border-radius:18px}
+.flip .a{display:none;margin-top:8px;color:var(--cy)}
+.flip.on .a{display:block}
+.sc{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.sv{min-height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:600;font-size:17px;cursor:pointer;padding:0}
+.sv.on{background:var(--cy);color:#06272b;border-color:var(--cy)}
+.now{padding:18px;margin:0 0 12px;border-color:rgba(127,240,251,.35);background:linear-gradient(160deg,rgba(127,240,251,.12),rgba(255,255,255,.04))}
+.now .lbl{font-size:13px;color:var(--cy);font-weight:600}
+.now .task{font-size:19px;font-weight:600;margin:6px 0 14px;line-height:1.3}
+.note{padding:14px 16px;margin:0 0 10px;font-size:15px}
+.note b{color:var(--cy)}
+.lock{min-height:80vh;display:grid;place-items:center;text-align:center}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:20;padding:12px 18px;border-radius:14px;background:#1d2a2d;border:1px solid rgba(95,227,240,.4);display:none}
+</style>
+
+<nav class="nav glass" aria-label="Разделы">
+  <button data-tab="path" class="on">Путь</button>
+  <button data-tab="help">Помощь</button>
+  <button data-tab="log">Журнал</button>
+</nav>
+<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const DAYS=[
+{t:"Почему я торможу",l:["Откладывание быстро снимает тревогу. В момент отказа становится легче, и мозг запоминает: отложил, и полегчало. Платит за это завтрашний ты.","Твоя петля: думаешь о записи → прогноз «наберёт 100–200», «я кринжово моргаю» → тревога и стыд → доводишь сценарий, проверяешь свет, откладываешь → облегчение → «опять слился» → следующая запись встречает тебя с тревогой посильнее.","В метаанализе на ~10 тыс. человек прокрастинация связана со страхом оценки и самокритикой (Sirois и соавт., 2017). Высокие стандарты сами по себе связаны с ней слабо и в обратную сторону.","Рвать петлю можно в каждом звене: прогноз проверять фактами, на чувство отвечать дыханием, избегание заменять шагом на 2 минуты, статистику смотреть раз в 72 часа, самокритику заменять признанием и прощением."],s:["Заполни свою петлю ниже на примере последнего отложенного ролика","Выбери 3 готовых сценария и заморозь их до конца программы","Убери Instagram с главного экрана телефона","Составь план «если-то» на завтра"],w:["loop","ifthen"]},
+{t:"Шаг на 2 минуты",l:["Самое трудное в записи — первая минута. Задача дня крошечная: один дубль первого абзаца. После него можно остановиться, и это честный выход.","План «если-то» — самый проверенный приём программы. В метаанализе 94 проверок он заметно повышал шанс довести цель до дела (Gollwitzer, Sheeran, 2006, d = 0,65). Лучше всего он помогает именно начать."],s:["Пройди «Не могу начать»","Поставь телефон и запиши один дубль первого абзаца ролика 1","Составь план «если-то» на запись ролика 1 целиком"],tools:["start"],w:["ifthen"]},
+{t:"Запись без пересмотра",l:["Сегодня ролик 1 целиком, 3 дубля подряд. Дубли не пересматриваешь, отбор завтра.","Пересмотр сразу после дубля включает критика и тянет переписать сценарий. Когда запись и отбор живут в разных днях, у критика своё время. Это практическое правило, отдельных исследований под ним нет.","В кадре одна цель: объяснить мысль другу. Подачу по шагам тренируешь на занятиях по ораторству."],s:["3 дубля ролика 1","Ни одного пересмотра сегодня","Отметь «+1 записан»"],tools:["start"],w:["counter"]},
+{t:"Отбор дубля",l:["Сегодня выбираешь лучший дубль за 20 минут и монтируешь.","Перед просмотром пройди «Смотрю дубль». Это приём из когнитивной терапии социальной тревоги: заранее оцениваешь, насколько заметны моргание и запинки, потом смотришь дубль как запись незнакомого человека. В эксперименте Harvey и коллег (2000) такая подготовка улучшала оценку своего выступления.","Если всё равно цепляешься за мелочь, открой «Дневник мысли»."],s:["Пройди «Смотрю дубль»","Выбери дубль, на всё 20 минут","Смонтируй ролик 1"],tools:["video","dnevnik"]},
+{t:"Первый выпуск",l:["Перед публикацией записываешь прогноз: сколько наберёт, чего боишься больше всего и насколько в это веришь.","У людей с тревожным расстройством 91% тревожных прогнозов не сбылись (LaFreniere, Newman, 2020; выборка маленькая и клиническая). Свою статистику соберёшь сам.","Можно выложить пробным рилсом: его видят только неподписчики. Статистику смотришь один раз, через 72 часа."],s:["Запиши прогноз во вкладке «Прогноз»","Опубликуй ролик 1","Отметь «+1 выложен»","72 часа не открываешь статистику"],tools:["prognoz"],w:["counter"]},
+{t:"Второй ролик и защиты",l:["Сегодня запись ролика 2, 3 дубля.","Защитное поведение — то, что ты делаешь, чтобы тревога утихла: доводка сценария, пересмотр дублей, проверка статистики, свет по пятому кругу. Каждое такое действие подтверждает мозгу, что без него было бы опасно.","Выпиши свои защиты. Каждую неделю убираешь одну."],s:["Выпиши свои защиты ниже","Выбери одну, от которой отказываешься на этой неделе","3 дубля ролика 2","Отметь «+1 записан»"],w:["safety","counter"]},
+{t:"Итоги недели",l:["Смотришь счётчики и журнал. Пропуски разбираешь по одному в «Опять отложил».","Самобичевание после пропуска усиливает следующее откладывание. В исследовании Wohl и коллег (2010) студенты, простившие себя за откладывание перед первым экзаменом, меньше откладывали перед вторым.","Нужны оба шага: признание («да, я отложил, и мне это мешает») и прощение («так бывает у людей, которые делают что-то новое и публичное»)."],s:["Посмотри журнал недели","Каждый пропуск пройди через «Опять отложил»","Составь план «если-то» на день 8"],tools:["propusk"],w:["stats","ifthen"]},
+{t:"Проверка прогноза",l:["Прошло 72 часа. Вносишь факт по ролику 1: просмотры, охват, пересылки.","Главная метрика блога — пересылки, делённые на охват. Просмотры одного ролика сильно зависят от случая, поэтому выводы про блог делаешь после десятого.","Сравни страшную фразу с фактами: что подтвердилось, что нет."],s:["Внеси факт по ролику 1","Опубликуй ролик 2","Отметь «+1 выложен»"],tools:["prognoz"],w:["counter"]},
+{t:"Запись пачкой",l:["Ролики 3 и 4 подряд, по 3 дубля.","Свет, кадр и настрой уже готовы, поэтому второй ролик в пачке стартует легче. Пачка экономит самое дорогое: старт."],s:["3 дубля ролика 3","3 дубля ролика 4","Отметь «+1 записан» дважды"],tools:["start"],w:["counter"]},
+{t:"Шероховатость",l:["Поведенческий эксперимент из КПТ перфекционизма: оставляешь в ролике 3 одну мелкую запинку или моргание и потом смотришь, изменилось ли что-то в реакции зрителей.","Перед монтажом запиши, что, по-твоему, случится. После публикации сравнишь."],s:["Запиши прогноз эксперимента ниже","Смонтируй ролик 3 с одной шероховатостью"],w:["experiment"]},
+{t:"Опрос зрителей",l:["Публикуешь ролик 3 и сверяешь прогноз ролика 2.","Покажи ролик 5 знакомым и спроси только: «Что запомнилось?» Про моргание не наводи. Посчитай, сколько человек сами его упомянули. Это приём «опрос» из терапии социальной тревоги."],s:["Опубликуй ролик 3","Внеси факт по ролику 2","Опроси 5 человек","Запиши результат опроса ниже"],tools:["prognoz"],w:["counter","survey"]},
+{t:"Пачка вторая",l:["Ролики 5 и 6 подряд, по 3 дубля.","Сравни тревогу до записи с днём 2. Это и есть результат программы."],s:["3 дубля ролика 5","3 дубля ролика 6","Отметь «+1 записан» дважды"],tools:["start"],w:["counter"]},
+{t:"Когда цифры задели",l:["Публикуешь ролик 4. Если цифры задели, открой «Дневник мысли»: ситуация, мысль, чувство, факты за и против, взвешенная мысль.","Если ролик правда набрал мало, это факт. Его оставляешь как есть и проверяешь только вывод, который ты из него сделал."],s:["Опубликуй ролик 4","Отметь «+1 выложен»","Дневник мысли, если задело"],tools:["dnevnik","prognoz"],w:["counter"]},
+{t:"Итоги",l:["Подводишь итоги: записано, выложено, прогнозы против фактов, тревога до и после по дням.","Ставишь одну цель на следующие 2 недели в штуках роликов. Охваты целью не ставишь, пока выложено меньше 10."],s:["Посмотри итоги ниже","Запиши цель на 2 недели"],w:["stats","goal"]}
+];
+const TOOLS={
+start:{n:"Не могу начать",d:"6 шагов до первого дубля",steps:[
+{t:"scale",k:"pre",q:"Насколько сейчас тревожно?"},
+{t:"text",k:"feel",q:"Что за чувство? Чего оно хочет, чтобы ты сделал?",ph:"страх, хочется ещё раз переписать сценарий"},
+{t:"choice",k:"reason",q:"Есть ли реальная причина не записывать сегодня? По фактам: болит горло, нет света, нет времени.",opts:[{l:"Да, причина реальная",go:"plan"},{l:"Нет, это страх оценки",go:"tiny"}]},
+{id:"tiny",t:"timer",q:"Шаг, который нельзя провалить",body:"Поставь телефон и запиши один дубль первого абзаца. После него можно остановиться. Сценарий заморожен, правки после записи.",sec:120},
+{id:"plan",t:"ifthen",k:"plan",q:"План «если-то»",body:"Скажи вслух и запиши: время, место, первое действие."},
+{t:"scale",k:"post",q:"Тревога сейчас?",body:"Ещё один дубль или на сегодня хватит — оба варианта нормальные."}]},
+propusk:{n:"Опять отложил",d:"признание, прощение, новое время",steps:[
+{t:"text",k:"fact",q:"Что ты собирался сделать и что произошло?",ph:"только факты"},
+{t:"text",k:"feel",q:"Что почувствовал и о чём подумал, когда отложил?"},
+{t:"scale",k:"pre",q:"Насколько сейчас плохо от этого?"},
+{t:"text",k:"forgive",q:"Прощение своими словами",body:"Самокритика ухудшает настроение, и плохое настроение толкает отложить снова. Перепиши фразу так, чтобы она звучала по-твоему.",pre:"Да, сегодня я отложил, и мне это мешает. Так бывает у людей, которые делают что-то новое и публичное."},
+{t:"ifthen",k:"plan",q:"Новое время",body:"Ближайшее окно для записи."},
+{t:"scale",k:"post",q:"Как сейчас?"}]},
+dnevnik:{n:"Дневник мысли",d:"когда крутится одна мысль",steps:[
+{t:"text",k:"sit",q:"Что произошло?",body:"Только факты, как увидела бы камера."},
+{t:"text",k:"thought",q:"Что пронеслось в голове?",body:"Сырая мысль, без редактуры.",ph:"никому это не нужно"},
+{t:"scale",k:"pre",q:"Насколько сильно чувство?"},
+{t:"text",k:"pro",q:"Какие факты подтверждают мысль?",body:"Задержись тут, прими их всерьёз."},
+{t:"text",k:"con",q:"Какие факты в неё не вписываются?",hint:["Что бы ты сказал другу, который выложил первый ролик и думает так же?","Сколько роликов было, чтобы делать такой вывод?","Iznanka: 127 роликов за 5 недель, до прорыва медиана 4,8 тыс. dani.themind залетел на 4-м ролике."]},
+{t:"text",k:"balanced",q:"Как это звучит точнее?",body:"Сложи оба столбца. Если вышло «всё супер», проверь, веришь ли ты в это.",pre:"Правда, что …, и ещё правда, что …"},
+{t:"scale",k:"post",q:"То же чувство сейчас?",body:"Без изменений — тоже нормальный исход."},
+{t:"text",k:"act",q:"Одно действие в ближайшие 24 часа"}]},
+video:{n:"Смотрю дубль",d:"видеообратная связь",steps:[
+{t:"info",q:"Подготовка",body:"Приём из когнитивной терапии социальной тревоги. Сначала оцениваешь по памяти, потом смотришь, потом оцениваешь снова."},
+{t:"scale",k:"a1",max:100,q:"Насколько заметны моргание и запинки?"},
+{t:"scale",k:"b1",max:100,q:"Насколько уверенно ты выглядишь?"},
+{t:"timer",q:"Представь себя в кадре",body:"Закрой глаза и представь, как ты выглядишь в этом дубле.",sec:20},
+{t:"info",q:"Смотри как зритель",body:"Включи дубль целиком, со звуком, без перемотки. Смотри его как запись незнакомого человека, которого видишь впервые."},
+{t:"scale",k:"a2",max:100,q:"Насколько заметны моргание и запинки на самом деле?"},
+{t:"scale",k:"b2",max:100,q:"Насколько уверенно выглядит человек на видео?"},
+{t:"text",k:"note",q:"Что заметил?"}]}
+};
+const CARDS=[["«Наберёт 100–200, смысла нет»","Это прогноз. Проверю через 72 часа и запишу в таблицу. Действие: число в журнал, иду снимать."],["«Сценарий ещё сырой»","Сценарий заморожен, правки после записи. Действие: один дубль первого абзаца."],["«Я кринжово моргаю»","Свои дефекты я вижу крупнее, чем зритель. Подачу тренирую на ораторстве. Действие: в кадре одна цель, объяснить мысль другу."],["«Опять 135 просмотров, бесполезно»","135 — факт одного ролика. Вывод про блог делаю после 10-го. Действие: считаю пересылки на охват, записываю следующий."],["«Опять отложил, слабак»","Сегодня я отложил, и мне это мешает. Так бывает у тех, кто начинает публичное. Действие: новый план «если-то»."],["«Надо проверить статистику»","Проверка на часе втором цифр не меняет и кормит тревогу. Действие: оцениваю тягу 0–10, жду 10 минут."],["«Сегодня не в форме»","Есть ли причина по фактам: горло, свет, время? Нет — шаг на 2 минуты. Есть — новое время."],["«У меня мысль, что…»","Дефузия из ACT: произнеси мысль с приставкой «у меня есть мысль, что…». Тревога может остаться, мысль перестаёт командовать."]];
+const NAMES={start:"Не могу начать",propusk:"Опять отложил",dnevnik:"Дневник мысли",video:"Смотрю дубль",day:"День",prognoz:"Прогноз"};
+
+const KEY="vkadr-state-v1";
+let S={v:1,done:{},chk:{},dd:{},rec:0,pub:0,sessions:[],preds:[],updated:0};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+let ref=null,timer=null,tab="path";
+const OWNER=0;
+const TG=window.Telegram&&window.Telegram.WebApp,inTg=!!(TG&&TG.initData);
+const UID=inTg&&TG.initDataUnsafe&&TG.initDataUnsafe.user?TG.initDataUnsafe.user.id:0;
+const CS=inTg&&TG.CloudStorage&&TG.isVersionAtLeast&&TG.isVersionAtLeast("6.9")?TG.CloudStorage:null;
+let locked=!inTg?"tg":(OWNER&&UID!==OWNER?"owner":"");
+function hap(t){try{if(!inTg||!TG.HapticFeedback)return;t==="ok"?TG.HapticFeedback.notificationOccurred("success"):TG.HapticFeedback.impactOccurred("light")}catch(e){}}
+let ctimer=null;
+function cloudSave(){if(!CS||locked)return;clearTimeout(ctimer);ctimer=setTimeout(()=>{const s=JSON.stringify(S),n=Math.ceil(s.length/3800)||1;for(let i=0;i<n;i++)CS.setItem("vk_"+i,s.slice(i*3800,(i+1)*3800),()=>{});CS.setItem("vk_n",String(n),()=>{})},1200)}
+function cloudLoad(){if(!CS||locked)return;CS.getItem("vk_n",(e,n)=>{n=+n||0;if(e||!n){if(S.updated)cloudSave();return}
+ const keys=[...Array(n)].map((_,i)=>"vk_"+i);CS.getItems(keys,(e2,vals)=>{if(e2||!vals)return;try{const d=JSON.parse(keys.map(k=>vals[k]||"").join(""));
+ if((d.updated||0)>(S.updated||0)){S=Object.assign({v:1,done:{},chk:{},dd:{},rec:0,pub:0,sessions:[],preds:[]},d);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(x){}if(!$("#sheet").classList.contains("open"))render()}else if((S.updated||0)>(d.updated||0))cloudSave()}catch(x){}})})}
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fmt=ts=>{const d=new Date(ts);return d.getDate()+"."+String(d.getMonth()+1).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+function save(){S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave();
+  if(ref){clearTimeout(timer);timer=setTimeout(()=>{ref.set(JSON.parse(JSON.stringify(S))).catch(()=>{})},900)}}
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2200)}
+const curDay=()=>{for(let i=1;i<=14;i++)if(!S.done[i])return i;return 14};
+function dd(n){return S.dd[n]||(S.dd[n]={})}
+
+function ring(p){const r=56,c=2*Math.PI*r;return `<svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="10"/><circle cx="65" cy="65" r="${r}" fill="none" stroke="#5fe3f0" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p)}"/></svg>`}
+function counters(){return `<div class="stats"><div class="stat glass"><div class="mute small">Записано</div><div class="n">${S.rec}<span class="mute small"> / 6</span></div><div class="row"><button data-cnt="rec,-1" aria-label="минус записан">−</button><button data-cnt="rec,1" aria-label="плюс один записан">+1</button></div></div><div class="stat glass"><div class="mute small">Выложено</div><div class="n">${S.pub}<span class="mute small"> / 4</span></div><div class="row"><button data-cnt="pub,-1" aria-label="минус выложен">−</button><button data-cnt="pub,1" aria-label="плюс один выложен">+1</button></div></div></div>`}
+
+function addDays(ds,n){const[y,m,d]=ds.split("-").map(Number);const t=new Date(y,m-1,d+n);return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
+function nowCard(){const c=curDay(),d=DAYS[c-1],i=d.s.findIndex((s,j)=>!S.chk[c+"-"+j]);
+ if(S.done[14])return `<div class="now glass"><div class="lbl">Программа пройдена</div><div class="task">14 дней позади. Цель на дни 15–28 лежит в дне 14.</div></div>`;
+ if(i<0)return `<div class="now glass"><div class="lbl">Сейчас · день ${c}</div><div class="task">Все шаги дня готовы</div><button class="btn pri wide" data-finish="${c}">Завершить день ${c}</button></div>`;
+ return `<div class="now glass"><div class="lbl">Сейчас · день ${c}, шаг ${i+1} из ${d.s.length}</div><div class="task">${esc(d.s[i])}</div><div class="acts" style="margin:0"><button class="btn pri" data-stepdone="${c}-${i}">Сделано</button><button class="btn" data-day="${c}">Открыть день</button></div><button class="btn wide" style="margin-top:10px" data-tool="start">Застрял: не могу начать</button></div>`}
+function notes(){let h="";const t=today();
+ S.preds.forEach(p=>{if(p.fact!=null)return;const due=addDays(p.date,3);h+=t>=due?`<button class="note glass btn wide" style="justify-content:flex-start;text-align:left" data-open="prognoz">Пора внести факт: <b>${esc(p.title||"ролик")}</b></button>`:`<div class="note glass">Статистику «${esc(p.title||"ролика")}» не открываешь до <b>${due.slice(8)}.${due.slice(5,7)}</b></div>`});
+ if(S.lastPlan)h+=`<div class="note glass">Твой план: <b>${esc(S.lastPlan)}</b></div>`;
+ if(inTg&&!OWNER&&UID)h+=`<div class="note glass small mute">Telegram ID для настройки доступа: ${esc(UID)}</div>`;
+ return h}
+function renderPath(){const c=curDay(),dn=Object.keys(S.done).length;
+ return `<p class="mute small">Программа на КПТ · 14 дней</p><div class="hero"><div><h1>В кадр</h1><p class="mute" style="margin:0 0 14px">Сегодня день ${c}: ${esc(DAYS[c-1].t.toLowerCase())}</p></div><div class="ring">${ring(dn/14)}<b>${dn}<small>из 14 дней</small></b></div></div>${nowCard()}${notes()}${counters()}
+ <h2 style="margin-top:20px">Все дни</h2><div class="days">${DAYS.map((d,i)=>`<button class="day glass ${S.done[i+1]?"done":""} ${i+1===c?"now":""}" data-day="${i+1}"><span class="num">${S.done[i+1]?"✓":i+1}</span><span><span class="t">${esc(d.t)}</span><br><span class="mute small">${i<7?"Неделя 1":"Неделя 2"}</span></span><span class="mute">›</span></button>`).join("")}</div>`}
+
+function renderHelp(){return `<h1>Помощь</h1><p class="mute">Открывай в момент, когда застрял.</p><div class="tiles">
+ <button class="tile glass sos" data-tool="start"><b>Не могу начать</b><span class="mute small">6 шагов до первого дубля, 2 минуты</span></button>
+ ${["propusk","dnevnik","video"].map(k=>`<button class="tile glass" data-tool="${k}"><b>${TOOLS[k].n}</b><span class="mute small">${TOOLS[k].d}</span></button>`).join("")}
+ <button class="tile glass" data-open="prognoz"><b>Прогноз</b><span class="mute small">до публикации и через 72 часа</span></button>
+ <button class="tile glass" data-open="cards"><b>Карточки мыслей</b><span class="mute small">что думать вместо</span></button>
+ <button class="tile glass" data-open="breath"><b>Дыхание</b><span class="mute small">если тревога 7 и выше</span></button>
+ <button class="tile glass" data-open="sos"><b>Срочная помощь</b><span class="mute small">номера в Германии</span></button></div>`}
+
+function avg(a){a=a.filter(x=>typeof x==="number");return a.length?(a.reduce((s,x)=>s+x,0)/a.length).toFixed(1):"—"}
+function statsBlock(){const all=[...S.sessions,...Object.values(S.dd)];
+ return `<div class="card glass"><h3>Тревога</h3><p>Средняя до: <b>${avg(all.map(x=>x.pre))}</b> · после: <b>${avg(all.map(x=>x.post))}</b></p><p class="mute small">Записано ${S.rec}, выложено ${S.pub}, пройдено дней ${Object.keys(S.done).length}, сессий помощи ${S.sessions.length}.</p></div>`}
+function predsTable(){if(!S.preds.length)return `<p class="mute">Прогнозов пока нет.</p>`;
+ return S.preds.map(p=>`<div class="entry glass"><div class="h"><span>${esc(p.title||"Ролик")}</span><span class="mute small">${esc(p.date)}</span></div><p class="small">Прогноз: <b>${esc(p.guess)}</b> · факт: <b>${p.fact==null?"—":esc(p.fact)}</b>${p.reach&&p.shares!=null?` · пересылки/охват: <b>${(p.shares/p.reach*100).toFixed(2)}%</b>`:""}</p><p class="small mute">${p.fear?`Страх: «${esc(p.fear)}», `:""}вера ${esc(p.belief)}%${p.came?` · сбылось: ${esc(p.came)}`:""}</p></div>`).join("")}
+function renderLog(){return `<h1>Журнал</h1>${statsBlock()}<h2>Прогнозы против фактов</h2>${predsTable()}<h2 style="margin-top:20px">Сессии</h2>${S.sessions.length?S.sessions.slice().reverse().slice(0,40).map(s=>`<div class="entry glass"><div class="h"><span>${esc(NAMES[s.mode]||s.mode)}</span><span class="mute small">${fmt(s.ts)}</span></div>${s.pre==null&&s.post==null?"":`<p class="small">Тревога ${s.pre==null?"—":esc(s.pre)} → ${s.post==null?"—":esc(s.post)}</p>`}${s.note?`<p class="small mute">${esc(s.note)}</p>`:""}${s.plan?`<p class="small">${esc(s.plan)}</p>`:""}</div>`).join(""):`<p class="mute">Пусто. Первая запись появится после любого инструмента из «Помощи».</p>`}
+ <div class="acts"><button class="btn" id="copy">Скопировать журнал</button><button class="btn" id="reset">Сбросить</button></div><p class="hint">Данные сохраняются в твоём аккаунте Claude, если он доступен на этой странице, и в браузере.</p>`}
+
+function render(){const a=$("#app");if(locked){a.innerHTML=`<div class="lock"><div><h1>В кадр</h1><p class="mute">${locked==="tg"?"Открывается только через твоего бота в Telegram.":"Это личное приложение."}</p></div></div>`;$(".nav").style.display="none";return}a.innerHTML=tab==="path"?renderPath():tab==="help"?renderHelp():renderLog();
+ document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab))}
+
+function sheet(html){$("#sheetIn").innerHTML=html;$("#sheet").classList.add("open");$("#sheet").scrollTop=0;try{inTg&&TG.BackButton.show()}catch(e){}}
+function closeSheet(){try{inTg&&TG.BackButton.hide()}catch(e){}$("#sheet").classList.remove("open");stopBreath();clearInterval(tick);render()}
+const topBar=t=>`<div class="top"><h2 style="margin:0">${t}</h2><button class="x" data-close aria-label="Закрыть">×</button></div>`;
+const scaleHtml=(id,v,max)=>(max||10)===10?`<div class="sc" role="group" aria-label="шкала 0–10">${[...Array(11)].map((_,i)=>`<button type="button" class="sv ${v===i?"on":""}" data-sv="${id},${i}">${i}</button>`).join("")}</div><output id="${id}o" hidden>${v==null?"–":v}</output>`:`<div class="scale"><input type="range" min="0" max="${max||10}" value="${v==null?Math.round((max||10)/2):v}" id="${id}" aria-label="шкала"><output id="${id}o">${v==null?"–":v}</output></div>`;
+const ifthenHtml=(p)=>{p=p||{};return `<label class="f" for="it1">Если (когда)</label><input type="text" id="it1" value="${esc(p.w)}" placeholder="завтра в 11:00"><label class="f" for="it2">и я (где)</label><input type="text" id="it2" value="${esc(p.p)}" placeholder="дома у окна"><label class="f" for="it3">то я (первое действие)</label><input type="text" id="it3" value="${esc(p.a)}" placeholder="ставлю телефон и записываю первый абзац"><div class="phrase" id="itp">${phrase(p)}</div>`};
+function phrase(p){return p&&(p.w||p.a)?esc(`Если ${p.w||"…"}${p.p?" и я "+p.p:""}, то я ${p.a||"…"}.`):"Заполни три поля, и здесь появится твой план."}
+const readIT=()=>({w:$("#it1").value.trim(),p:$("#it2").value.trim(),a:$("#it3").value.trim()});
+
+function openDay(n){const d=DAYS[n-1],x=dd(n);
+ let h=topBar("День "+n)+`<h1>${esc(d.t)}</h1><div class="card glass"><h3>Урок</h3>${d.l.map(p=>`<p>${esc(p)}</p>`).join("")}</div>`;
+ h+=`<div class="card glass"><h3>Тревога до</h3>${scaleHtml("dpre",x.pre)}</div>`;
+ h+=`<div class="card glass"><h3>Шаги</h3>${d.s.map((s,i)=>`<div class="check ${S.chk[n+"-"+i]?"on":""}" data-chk="${n}-${i}" role="checkbox" tabindex="0" aria-checked="${!!S.chk[n+"-"+i]}"><span class="box">${S.chk[n+"-"+i]?"✓":""}</span><span>${esc(s)}</span></div>`).join("")}</div>`;
+ if(d.tools)h+=`<div class="opts">${d.tools.map(k=>k==="prognoz"?`<button class="btn wide" data-open="prognoz">Открыть «Прогноз»</button>`:`<button class="btn wide" data-tool="${k}">Открыть «${TOOLS[k].n}»</button>`).join("")}</div>`;
+ (d.w||[]).forEach(w=>{
+  if(w==="loop")h+=`<div class="card glass"><h3>Моя петля</h3>${[["trig","Повод","думал записать ролик про…"],["th","Мысль","наберёт 150, моргаю"],["fe","Чувство и сила 0–10","стыд, 7"],["av","Что сделал вместо записи","переписывал сценарий"]].map(([k,l,ph])=>`<label class="f" for="lp-${k}">${l}</label><input type="text" id="lp-${k}" data-dd="loop.${k}" value="${esc((x.loop||{})[k])}" placeholder="${ph}">`).join("")}</div>`;
+  if(w==="ifthen")h+=`<div class="card glass"><h3>План «если-то»</h3>${ifthenHtml(x.plan)}</div>`;
+  if(w==="counter")h+=counters();
+  if(w==="stats")h+=statsBlock();
+  if(w==="safety")h+=`<div class="card glass"><h3>Мои защиты</h3><textarea data-dd="safety" placeholder="доводка сценария, пересмотр дублей, проверка статистики">${esc(x.safety)}</textarea></div>`;
+  if(w==="experiment")h+=`<div class="card glass"><h3>Прогноз эксперимента</h3><textarea data-dd="exp" placeholder="заметят запинку, напишут в комментариях">${esc(x.exp)}</textarea><label class="f">Что случилось на деле</label><textarea data-dd="exp2">${esc(x.exp2)}</textarea></div>`;
+  if(w==="survey")h+=`<div class="card glass"><h3>Опрос</h3><label class="f">Сколько из 5 сами упомянули моргание или запинки</label><input type="number" min="0" max="10" data-dd="surv" value="${esc(x.surv)}"><label class="f">Что запомнилось людям</label><textarea data-dd="surv2">${esc(x.surv2)}</textarea></div>`;
+  if(w==="goal")h+=`<div class="card glass"><h3>Цель на дни 15–28</h3><textarea data-dd="goal" placeholder="записать 8, выложить 6">${esc(x.goal)}</textarea></div>`;
+ });
+ h+=`<div class="card glass"><h3>Тревога после</h3>${scaleHtml("dpost",x.post)}</div><button class="btn pri wide" data-finish="${n}">${S.done[n]?"День пройден ✓":"Завершить день"}</button>`;
+ sheet(h);sheet.day=n}
+
+let W=null,tick=null;
+function openTool(k){W={k,i:0,a:{}};drawStep()}
+function drawStep(){const T=TOOLS[W.k],st=T.steps[W.i],v=W.a[st.k];clearInterval(tick);
+ let h=topBar(T.n)+`<div class="prog"><i style="width:${(W.i)/T.steps.length*100}%"></i></div><p class="mute small">Шаг ${W.i+1} из ${T.steps.length}</p><h1>${esc(st.q)}</h1>`;
+ if(st.body)h+=`<p class="mute">${esc(st.body)}</p>`;
+ if(st.t==="scale")h+=`<div class="card glass">${scaleHtml("ws",v,st.max)}<p class="hint">0 — спокойно, ${st.max||10} — максимум</p></div>`;
+ if(st.t==="text")h+=`<textarea id="wt" placeholder="${esc(st.ph||"")}">${esc(v!=null?v:(st.pre||""))}</textarea>`+(st.hint?`<ul class="hint">${st.hint.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"");
+ if(st.t==="choice")h+=`<div class="opts">${st.opts.map((o,j)=>`<button class="btn wide" data-opt="${j}">${esc(o.l)}</button>`).join("")}</div>`;
+ if(st.t==="ifthen")h+=`<div class="card glass">${ifthenHtml(v)}</div>`;
+ if(st.t==="timer")h+=`<div class="big" id="tm">${Math.floor(st.sec/60)}:${String(st.sec%60).padStart(2,"0")}</div><button class="btn wide" id="tmgo">Запустить таймер</button>`;
+ if(st.t!=="choice")h+=`<div class="acts">${W.i?`<button class="btn" data-back>Назад</button>`:""}<button class="btn pri" data-next>${W.i===T.steps.length-1?"Готово":"Дальше"}</button></div>`;
+ sheet(h)}
+function grab(){const st=TOOLS[W.k].steps[W.i];
+ if(st.t==="scale"){const o=$("#wso").textContent;if(o!=="–")W.a[st.k]=+o}
+ if(st.t==="text")W.a[st.k]=$("#wt").value.trim();
+ if(st.t==="ifthen")W.a[st.k]=readIT()}
+function finishTool(){const a=W.a,T=TOOLS[W.k];
+ const note=W.k==="video"?`моргание ${a.a1??"—"} → ${a.a2??"—"}, уверенность ${a.b1??"—"} → ${a.b2??"—"}`:(a.balanced||a.forgive||a.feel||a.note||a.thought||"");
+ const s={ts:Date.now(),mode:W.k,pre:a.pre??null,post:a.post??null,note:note.slice(0,300),plan:a.plan&&(a.plan.w||a.plan.a)?phrase(a.plan).replace(/&[a-z#0-9]+;/g,m=>({"&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&#39;":"'"}[m]||m)):"",data:a};
+ if(s.plan)S.lastPlan=s.plan;S.sessions.push(s);if(S.sessions.length>60)S.sessions=S.sessions.slice(-60);save();
+ sheet(topBar(T.n)+`<h1>Готово</h1><div class="card glass">${s.pre!=null||s.post!=null?`<p>Тревога: <b>${s.pre??"—"}</b> → <b>${s.post??"—"}</b></p>`:""}${s.note?`<p>${esc(s.note)}</p>`:""}${s.plan?`<p class="phrase">${esc(s.plan)}</p>`:""}</div><p class="mute">Записано в журнал.</p><button class="btn pri wide" data-close>Закрыть</button>`)}
+
+function openPrognoz(){let h=topBar("Прогноз")+`<div class="card glass"><h3>Новый прогноз перед публикацией</h3><label class="f" for="p1">Ролик</label><input type="text" id="p1" placeholder="про дофамин и утро"><label class="f" for="p2">Сколько, по ощущению, наберёт</label><input type="number" id="p2" min="0" inputmode="numeric"><label class="f" for="p3">Чего боишься больше всего, одной фразой</label><input type="text" id="p3" placeholder="никому это не нужно"><label class="f">Насколько веришь в эту фразу, %</label>${scaleHtml("p4",50,100)}<button class="btn pri wide" style="margin-top:14px" id="padd">Сохранить прогноз</button><p class="hint">Статистику смотришь один раз, через 72 часа.</p></div><h2>Мои прогнозы</h2>`;
+ h+=S.preds.length?S.preds.map((p,i)=>`<div class="entry glass"><div class="h"><span>${esc(p.title||"Ролик")}</span><span class="mute small">${esc(p.date)}</span></div><p class="small">Прогноз ${esc(p.guess)} · страх «${esc(p.fear)}» · вера ${esc(p.belief)}%</p>${p.fact==null?`<p class="small mute">Факт вносишь через 72 часа</p><div class="stats" style="margin:6px 0"><input type="number" placeholder="просмотры" id="f${i}"><input type="number" placeholder="охват" id="r${i}"></div><input type="number" placeholder="пересылки" id="s${i}"><select id="c${i}" style="margin-top:8px"><option value="">Страшная фраза сбылась?</option><option>нет</option><option>частично</option><option>да</option></select><button class="btn wide" style="margin-top:8px" data-fact="${i}">Внести факт</button>`:`<p class="small">Факт <b>${esc(p.fact)}</b>${p.reach&&p.shares!=null?` · пересылки/охват <b>${(p.shares/p.reach*100).toFixed(2)}%</b>`:""}${p.came?` · сбылось: ${esc(p.came)}`:""}</p>`}</div>`).join(""):`<p class="mute">Пока пусто.</p>`;
+ sheet(h)}
+function openCards(){sheet(topBar("Карточки мыслей")+`<p class="mute">Нажми на карточку, чтобы увидеть точную мысль и действие.</p>`+CARDS.map(c=>`<button class="flip glass"><b>${esc(c[0])}</b><div class="a">${esc(c[1])}</div></button>`).join(""))}
+let bt=null;
+function openBreath(){sheet(topBar("Дыхание")+`<p class="mute">Вдох 4 секунды, выдох 6. Две минуты. Пока дышишь, называй про себя, что видишь вокруг.</p><div class="breath" id="br"></div><div class="big" id="brt">Готов?</div><button class="btn pri wide" id="brgo">Начать</button>`)}
+function stopBreath(){clearTimeout(bt);bt=null}
+function runBreath(){const el=$("#br"),t=$("#brt");let left=120;const step=inh=>{if(!$("#br"))return;if(left<=0){t.textContent="Готово";el.style.transform="scale(.55)";return}
+ el.style.transitionDuration=(inh?4:6)+"s";el.style.transform=inh?"scale(1)":"scale(.55)";t.textContent=inh?"Вдох":"Выдох";const d=inh?4:6;left-=d;bt=setTimeout(()=>step(!inh),d*1000)};step(true)}
+function openSOS(){sheet(topBar("Срочная помощь")+`<div class="card glass"><p>Если появились мысли навредить себе или есть опасность для жизни, остановись и позвони.</p><p><b>112</b> — экстренная служба</p><p><b>0800 111 0 111</b> — Telefonseelsorge, бесплатно и круглосуточно</p><p class="mute small">Линию на другом языке можно найти на findahelpline.com</p></div>`)}
+
+document.addEventListener("click",e=>{const t=e.target.closest("button,[data-chk]");if(!t)return;hap();
+ if(t.dataset.sv){const[id,v]=t.dataset.sv.split(",");const o=document.getElementById(id+"o");if(o)o.textContent=v;t.parentNode.querySelectorAll(".sv").forEach(b=>b.classList.toggle("on",b===t));
+  if(id==="dpre"||id==="dpost"){dd(sheet.day)[id==="dpre"?"pre":"post"]=+v;save()}
+  if(id==="ws")setTimeout(()=>{const n=$("[data-next]");if(n)n.click()},260);return}
+ if(t.dataset.stepdone){S.chk[t.dataset.stepdone]=true;save();render();return}
+ if(t.dataset.tab){tab=t.dataset.tab;render();scrollTo(0,0);return}
+ if(t.hasAttribute("data-close")){closeSheet();return}
+ if(t.dataset.day){openDay(+t.dataset.day);return}
+ if(t.dataset.tool){openTool(t.dataset.tool);return}
+ if(t.dataset.open){({prognoz:openPrognoz,cards:openCards,breath:openBreath,sos:openSOS})[t.dataset.open]();return}
+ if(t.dataset.cnt){const[k,d]=t.dataset.cnt.split(",");S[k]=Math.max(0,S[k]+(+d));save();document.querySelectorAll(".stats").forEach(s=>s.outerHTML=counters());if(!$("#sheet").classList.contains("open"))render();return}
+ if(t.dataset.chk){const k=t.dataset.chk;S.chk[k]=!S.chk[k];save();t.classList.toggle("on",S.chk[k]);t.setAttribute("aria-checked",S.chk[k]);t.querySelector(".box").textContent=S.chk[k]?"✓":"";const[dn]=k.split("-");if(DAYS[dn-1].s.every((_,j)=>S.chk[dn+"-"+j])){toast("Все шаги готовы, жми «Завершить день»");hap("ok")}return}
+ if(t.dataset.finish){const n=+t.dataset.finish;S.done[n]=true;save();hap("ok");toast("День "+n+" пройден");closeSheet();return}
+ if(t.hasAttribute("data-next")){grab();const T=TOOLS[W.k];if(W.i>=T.steps.length-1){finishTool();return}
+  const st=T.steps[W.i];W.i=st.t==="timer"&&W.k==="start"?T.steps.findIndex(s=>s.id==="plan"):W.i+1;drawStep();return}
+ if(t.hasAttribute("data-back")){grab();W.i=Math.max(0,W.i-1);drawStep();return}
+ if(t.dataset.opt){const st=TOOLS[W.k].steps[W.i],o=st.opts[+t.dataset.opt];W.a[st.k]=o.l;W.i=TOOLS[W.k].steps.findIndex(s=>s.id===o.go);drawStep();return}
+ if(t.id==="tmgo"){const st=TOOLS[W.k].steps[W.i];let left=st.sec;t.disabled=true;clearInterval(tick);tick=setInterval(()=>{left--;const m=$("#tm");if(!m){clearInterval(tick);return}m.textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(left<=0){clearInterval(tick);m.textContent="Время";}},1000);return}
+ if(t.id==="padd"){const g=$("#p2").value;if(g===""){toast("Впиши число прогноза");return}S.preds.push({title:$("#p1").value.trim(),date:today(),guess:+g,fear:$("#p3").value.trim(),belief:+$("#p4o").textContent||50,fact:null,reach:null,shares:null,came:""});S.sessions.push({ts:Date.now(),mode:"prognoz",pre:null,post:null,note:"Прогноз "+g+($("#p3").value.trim()?": "+$("#p3").value.trim():"")});save();openPrognoz();toast("Прогноз сохранён");return}
+ if(t.dataset.fact){const i=+t.dataset.fact,p=S.preds[i],f=$("#f"+i).value;if(f===""){toast("Впиши просмотры");return}p.fact=+f;const r=$("#r"+i).value,s=$("#s"+i).value;p.reach=r===""?null:+r;p.shares=s===""?null:+s;p.came=$("#c"+i).value;save();openPrognoz();return}
+ if(t.classList.contains("flip")){t.classList.toggle("on");return}
+ if(t.id==="brgo"){t.disabled=true;runBreath();return}
+ if(t.id==="copy"){const txt=JSON.stringify(S,null,1);navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Журнал скопирован"),()=>toast("Не удалось скопировать"));return}
+ if(t.id==="reset"){if(t.dataset.sure){S={v:1,done:{},chk:{},dd:{},rec:0,pub:0,sessions:[],preds:[],updated:0};save();render();toast("Сброшено")}else{t.dataset.sure=1;t.textContent="Точно сбросить?"}return}
+});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.dataset&&e.target.dataset.chk){e.preventDefault();e.target.click()}if(e.key==="Escape"&&$("#sheet").classList.contains("open"))closeSheet()});
+document.addEventListener("input",e=>{const t=e.target;
+ if(t.type==="range"){const o=document.getElementById(t.id+"o");if(o)o.textContent=t.value;
+  if(t.id==="dpre"||t.id==="dpost"){dd(sheet.day)[t.id==="dpre"?"pre":"post"]=+t.value;save()}}
+ if(t.id&&t.id.startsWith("it")){const p=readIT();const ph=$("#itp");if(ph)ph.innerHTML=phrase(p);if(!W||!$("#sheetIn .prog")){dd(sheet.day).plan=p;if(p.w||p.a)S.lastPlan=$("#itp").textContent;save()}}
+ if(t.dataset.dd){const x=dd(sheet.day),path=t.dataset.dd.split(".");if(path.length===2){x[path[0]]=x[path[0]]||{};x[path[0]][path[1]]=t.value}else x[path[0]]=t.value;save()}
+});
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+if(inTg){try{TG.ready();TG.expand();TG.setHeaderColor("#0D0F12");TG.setBackgroundColor("#0D0F12");TG.setBottomBarColor&&TG.setBottomBarColor("#0D0F12");TG.disableVerticalSwipes&&TG.disableVerticalSwipes();TG.BackButton.onClick(closeSheet)}catch(e){}}
+render();cloudLoad();
+
+
+}
+</script>
+</body>
+</html>
