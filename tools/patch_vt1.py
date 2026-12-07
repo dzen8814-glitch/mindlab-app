@@ -39,6 +39,57 @@ for old, new, cnt in R:
     s = s.replace(old, new); n += 1
 print('замен:', n)
 
+# --- правки по проходу 2 (7.12.2026)
+R2 = [
+    ('["a",{href:"tel:08001110111",', '["a",{href:{h:"hlTel"},', 1),
+    ('["0800 111 0 111"]', '[{h:"hlNum"}]', 1),
+    ('["Telefonseelsorge \\xB7 Германия \\xB7 бесплатно и круглосуточно"]', '[{h:"hlLab"}]', 1),
+    ('["Номера подставятся по стране из анкеты"]', '[{h:"hlNote"}]', 1),
+    ('isHelp:i==="help",back:A,', 'isHelp:i==="help",hlTel:(window.MLHelpline?window.MLHelpline():{}).tel||"tel:112",hlNum:(window.MLHelpline?window.MLHelpline():{}).num||"112",hlLab:(window.MLHelpline?window.MLHelpline():{}).lab||"",hlNote:(window.MLHelpline?window.MLHelpline():{}).note||"",back:A,', 1),
+    ('style:"width:30px;height:30px;border:0;padding:0;background:transparent;display:flex;align-items:center;justify-content:center"', 'style:"width:30px;height:46px;border:0;padding:0;background:transparent;display:flex;align-items:center;justify-content:center"', None),
+    ('String(s.answer).split(', 'String(s.answer).replace(/\\s*Ответ подготовлен с ИИ по базе MindLab\\.?/g,"").split(', 1),
+    ("'Неделя была тяжёлой, и ты всё равно здесь.'", "((function(){try{return JSON.parse(localStorage.getItem('ml-seen')||'[]').length<5}catch(e){return false}})()?'Первая неделя только началась.':'Неделя была трудной, и ты всё равно здесь.')", 1),
+    ('["Пройди анкету первого запуска, и здесь появятся твои цели и стартовые оценки"]', '["Стартовых оценок пока нет. Открой анкету и отметь на шкалах, что мешает: через 4 недели будет с чем сравнить"]', 1),
+]
+G = '?this.dayNum()>1?null:"guide":t.sheet'
+if G in s:
+    assert s.count(G) == 2
+    a = s.index(G); s = s[:a] + '?(this.dayNum()>1||(this._g=this._g??(window.MLGuideSeen?window.MLGuideSeen("general"):!1)))?null:"guide":t.sheet' + s[a+len(G):]
+    a = s.index(G); s = s[:a] + '?(this.dayNum()>1||(this._g=this._g??(window.MLGuideSeen?window.MLGuideSeen("focus"):!1)))?null:"guide":t.sheet' + s[a+len(G):]
+    print('подсказка дня: один раз')
+n2 = 0
+for old, new, cnt in R2:
+    if new in s: continue
+    c = s.count(old)
+    assert (c == cnt) if cnt else c >= 1, (old[:50], c)
+    s = s.replace(old, new); n2 += 1
+print('замен 2:', n2)
+
+# --- 7.12.2026, решение Свята: без экрана «Помощь рядом» и без вопроса о стране
+R3 = [
+    ('l(r>=9?"help":"result")', 'l("result")', 1),
+    ('"Так бывает, волна иногда спадает медленнее. Можно повторить дыхание или вернуться к делу и проверить себя через полчаса."', '"Так бывает, волна иногда спадает медленнее. Можно повторить дыхание или вернуться к делу и проверить себя через полчаса."+(r>=9?" Если совсем тяжело, позвони или напиши близкому человеку: с таким легче вдвоём.":"")', 1),
+    ('this.setState({st:Math.min(9,i+1),err:!1})', 'this.setState({st:i===7?9:Math.min(9,i+1),err:!1})', 1),
+    ('back:()=>this.setState({st:Math.max(0,i-1),err:!1}),next:R,nextLabel:', 'back:()=>this.setState({st:i===9?7:Math.max(0,i-1),err:!1}),next:R,nextLabel:', 1),
+    ('"Шаг "+i+" из 8"', '"Шаг "+i+" из 7"', 1),
+    ('let It=[1,2,3,4,5,6,7,8].map(', 'let It=[1,2,3,4,5,6,7].map(', 1),
+    ('["Начать: шаг 1 из 8"]', '["Начать: шаг 1 из 7"]', 1),
+    ('["8 коротких вопросов, около 3 минут. ', '["7 коротких вопросов, около 3 минут. ', 1),
+    ('"Дальше: безопасность","Дальше: страна",', '"Дальше: безопасность","Дальше: твой первый день",', 1),
+    ('["1 / 8"]', '["Анкета"]', 1),
+    ('["лекарства и страна для номеров помощи"]', '["лекарства и добавки"]', 1),
+    ('практика на 2 минуты и номера помощи для твоей страны', 'практика на 2 минуты, в любой момент', 1),
+    (' Если очень тяжело, там же номера помощи для твоей страны."', '"', 1),
+    ('там дыхание на 2 минуты и номера помощи для твоей страны.', 'там дыхание на 2 минуты и разбор тревожной мысли.', 1),
+]
+n3 = 0
+for old, new, cnt in R3:
+    if old not in s or (new in s and old in new): continue
+    c = s.count(old)
+    assert c == cnt, (old[:50], c)
+    s = s.replace(old, new); n3 += 1
+print('замен 3:', n3)
+
 fx = (HERE / 'ux_fixes3.js').read_text(encoding='utf-8')
 mark = ';(function () {\n  // MindLab UX-правки 3'
 if mark in s:

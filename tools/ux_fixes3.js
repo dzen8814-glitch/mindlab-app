@@ -66,4 +66,21 @@
       var dn = rd('ml-done-general') || {}; dn[1] = Object.assign({}, dn[1] || {}, { step: true }); wr('ml-done-general', dn)
     } catch (e) {}
   }
+
+  // Линия помощи по стране из анкеты (экран «Помощь рядом» в «Тревожно?»)
+  window.MLHelpline = function () {
+    var c = ''; try { c = (rd('ml-onb') || {}).country || '' } catch (e) {}
+    var T = {
+      de: ['tel:08001110111', '0800 111 0 111', 'Telefonseelsorge \u00B7 Германия \u00B7 бесплатно и круглосуточно'],
+      ru: ['tel:88003334434', '8 800 333-44-34', 'Кризисная линия доверия \u00B7 Россия \u00B7 бесплатно'],
+      by: ['tel:80173524444', '8 017 352 44 44', 'Телефон доверия для взрослых \u00B7 Минск \u00B7 круглосуточно'],
+      kz: ['tel:150', '150', 'Линия доверия для детей и молодёжи \u00B7 Казахстан']
+    }
+    var r = T[c] || ['https://findahelpline.com/ru-RU', 'findahelpline.com', 'Линии помощи по странам \u00B7 выбери свою']
+    return { tel: r[0], num: r[1], lab: r[2], note: T[c] ? 'Номер подобран по стране из анкеты' : 'Страну можно указать в анкете, тогда здесь будет местный номер' }
+  }
+  // Подсказку «Как устроен твой день» показываем один раз
+  window.MLGuideSeen = function (k) {
+    try { var key = 'ml-guide-' + k; if (localStorage.getItem(key)) return true; localStorage.setItem(key, '1'); return false } catch (e) { return false }
+  }
 })();
