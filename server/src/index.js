@@ -214,7 +214,8 @@ const HOOK_UPDATES = ['callback_query', 'channel_post'];
 // Работает только в каналах из списка: в чужом канале бот на /nav не отвечает.
 const NAV = {
   '-1002505051957': {
-    text: '🧭 НАВИГАЦИЯ MINDLAB\n\n📱 Приложение MindLab: схема приёма под твой стек, дневник, Платон и режим «Помощник». Открывается прямо в Телеграме, качать ничего не надо.\n\nНиже прайс, чат, отзывы и база для начинающих.',
+    text: '<b>🧭 НАВИГАЦИЯ MINDLAB</b>\n\n<blockquote>📱 <b>Приложение MindLab</b>\nСхема приёма под твой стек, дневник, Платон и режим «Помощник». Прямо в Телеграме, качать ничего не надо.</blockquote>\n\n🧬 Прайс, чат, отзывы и база начинающих на кнопках ниже 👇',
+    preview: 'https://teletype.media/@mind_project_2.0/NFOYu54H_U9',
     rows: [
       [{ text: '📱 Открыть приложение', url: 'https://t.me/mindlab_store_bot?startapp=tg_pin' }],
       [{ text: '🧬 Прайс', url: 'https://teletype.media/@mind_project_2.0/NFOYu54H_U9' }, { text: '🧬 Чат', url: 'https://t.me/+C8s6ChftXYIwODMy' }],
@@ -227,7 +228,7 @@ async function onChannelPost(env, post) {
   const nav = NAV[chat];
   if (!nav || !/^\/nav(@\w+)?\s*$/.test(String(post.text || ''))) return;
   await tgApi(env, 'deleteMessage', { chat_id: post.chat.id, message_id: post.message_id });
-  await tgApi(env, 'sendMessage', { chat_id: post.chat.id, text: nav.text, reply_markup: { inline_keyboard: nav.rows }, link_preview_options: { is_disabled: true } });
+  await tgApi(env, 'sendMessage', { chat_id: post.chat.id, text: nav.text, parse_mode: 'HTML', disable_notification: true, reply_markup: { inline_keyboard: nav.rows }, link_preview_options: nav.preview ? { url: nav.preview, prefer_large_media: true, show_above_text: true } : { is_disabled: true } });
 }
 
 async function ensureHook(env) {
@@ -383,7 +384,7 @@ export default {
     if (url.pathname === '/health') {
       let hook = null;
       try { const i = await tgApi(env, 'getWebhookInfo', {}); hook = !!(i.j && i.j.result && i.j.result.url === HOOK_URL); } catch (e) {}
-      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook, nav: 1 });
+      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook, nav: 2 });
     }
     return new Response('MindLab bot server', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   },
