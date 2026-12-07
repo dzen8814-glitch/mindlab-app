@@ -208,7 +208,7 @@ async function hookSecret(token) {
   return [...h].slice(0, 24).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 // Вебхук ставим только если у бота его нет совсем: чужой адрес не трогаем.
-const HOOK_UPDATES = ['callback_query', 'channel_post'];
+const HOOK_UPDATES = ['callback_query', 'channel_post', 'message'];
 
 // Пост «Навигация» с кнопками. Админ канала пишет в канале /nav, бот удаляет команду и ставит пост.
 // Работает только в каналах из списка: в чужом канале бот на /nav не отвечает.
@@ -222,13 +222,36 @@ const NAV = {
       [{ text: '🧬 Отзывы', url: 'https://t.me/+D-g_WI_vL6U1MDYy' }, { text: '🧬 База начинающих', url: 'https://teletype.in/@mind_project_2.0/wNeGWw2SlJJ' }],
     ],
   },
+  '-1003694302570': {
+    text: '<b>🧭 НАВИГАЦИЯ MINDLAB</b>\n\n<blockquote>📱 <b>Приложение MindLab</b>\nСхема приёма под твой стек, дневник, Платон и режим «Помощник». Прямо в Телеграме, качать ничего не надо.</blockquote>\n\n🧬 Ассортимент, чат, отзывы, база начинающих и основной паблик на кнопках ниже 👇',
+    preview: 'https://teletype.media/@mind_project_2.0/NFOYu54H_U9',
+    rows: [
+      [{ text: '📱 Открыть приложение', url: 'https://t.me/mindlab_store_bot?startapp=store_pin' }],
+      [{ text: '🧬 Ассортимент', url: 'https://teletype.media/@mind_project_2.0/NFOYu54H_U9' }, { text: '🧬 Чат', url: 'https://t.me/+C8s6ChftXYIwODMy' }],
+      [{ text: '🧬 Отзывы', url: 'https://t.me/+D-g_WI_vL6U1MDYy' }, { text: '🧬 База начинающих', url: 'https://teletype.in/@mind_project_2.0/wNeGWw2SlJJ' }],
+      [{ text: '👉 Основной информационный паблик', url: 'https://t.me/+ER79CBwDmvc5YmI6' }],
+    ],
+  },
 };
-async function onChannelPost(env, post) {
-  const chat = post && post.chat && String(post.chat.id);
-  const nav = NAV[chat];
-  if (!nav || !/^\/nav(@\w+)?\s*$/.test(String(post.text || ''))) return;
+async function postNav(env, post) {
+  const nav = NAV[String(post.chat.id)];
   await tgApi(env, 'deleteMessage', { chat_id: post.chat.id, message_id: post.message_id });
   await tgApi(env, 'sendMessage', { chat_id: post.chat.id, text: nav.text, parse_mode: 'HTML', disable_notification: true, reply_markup: { inline_keyboard: nav.rows }, link_preview_options: nav.preview ? { url: nav.preview, prefer_large_media: true, show_above_text: true } : { is_disabled: true } });
+}
+const isNavCmd = (post) => !!(post && post.chat && NAV[String(post.chat.id)] && /^\/nav(@\w+)?\s*$/.test(String(post.text || '')));
+async function onChannelPost(env, post) {
+  if (isNavCmd(post)) await postNav(env, post);
+}
+// В группе /nav принимаем только от админа: анонимного (пишет от имени группы) или по списку админов.
+async function onGroupMessage(env, msg) {
+  if (!isNavCmd(msg)) return;
+  let ok = !!(msg.sender_chat && msg.sender_chat.id === msg.chat.id);
+  if (!ok && msg.from) {
+    const r = await tgApi(env, 'getChatMember', { chat_id: msg.chat.id, user_id: msg.from.id });
+    const st = r.j && r.j.result && r.j.result.status;
+    ok = st === 'creator' || st === 'administrator';
+  }
+  if (ok) await postNav(env, msg);
 }
 
 async function ensureHook(env) {
@@ -293,6 +316,7 @@ async function onHook(req, env) {
   let up; try { up = await req.json(); } catch (e) { return new Response('ok'); }
   try { if (up && up.callback_query) await onCallback(env, up.callback_query); } catch (e) {}
   try { if (up && up.channel_post) await onChannelPost(env, up.channel_post); } catch (e) {}
+  try { if (up && up.message) await onGroupMessage(env, up.message); } catch (e) {}
   return new Response('ok');
 }
 
@@ -384,7 +408,7 @@ export default {
     if (url.pathname === '/health') {
       let hook = null;
       try { const i = await tgApi(env, 'getWebhookInfo', {}); hook = !!(i.j && i.j.result && i.j.result.url === HOOK_URL); } catch (e) {}
-      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook, nav: 2 });
+      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook, nav: 3 });
     }
     return new Response('MindLab bot server', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   },
