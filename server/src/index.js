@@ -208,12 +208,35 @@ async function hookSecret(token) {
   return [...h].slice(0, 24).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 // Вебхук ставим только если у бота его нет совсем: чужой адрес не трогаем.
+const HOOK_UPDATES = ['callback_query', 'channel_post'];
+
+// Пост «Навигация» с кнопками. Админ канала пишет в канале /nav, бот удаляет команду и ставит пост.
+// Работает только в каналах из списка: в чужом канале бот на /nav не отвечает.
+const NAV = {
+  '-1002505051957': {
+    text: '🧭 НАВИГАЦИЯ MINDLAB\n\n📱 Приложение MindLab: схема приёма под твой стек, дневник, Платон и режим «Помощник». Открывается прямо в Телеграме, качать ничего не надо.\n\nНиже прайс, чат, отзывы и база для начинающих.',
+    rows: [
+      [{ text: '📱 Открыть приложение', url: 'https://t.me/mindlab_store_bot?startapp=tg_pin' }],
+      [{ text: '🧬 Прайс', url: 'https://teletype.media/@mind_project_2.0/NFOYu54H_U9' }, { text: '🧬 Чат', url: 'https://t.me/+C8s6ChftXYIwODMy' }],
+      [{ text: '🧬 Отзывы', url: 'https://t.me/+D-g_WI_vL6U1MDYy' }, { text: '🧬 База начинающих', url: 'https://teletype.in/@mind_project_2.0/wNeGWw2SlJJ' }],
+    ],
+  },
+};
+async function onChannelPost(env, post) {
+  const chat = post && post.chat && String(post.chat.id);
+  const nav = NAV[chat];
+  if (!nav || !/^\/nav(@\w+)?\s*$/.test(String(post.text || ''))) return;
+  await tgApi(env, 'deleteMessage', { chat_id: post.chat.id, message_id: post.message_id });
+  await tgApi(env, 'sendMessage', { chat_id: post.chat.id, text: nav.text, reply_markup: { inline_keyboard: nav.rows }, link_preview_options: { is_disabled: true } });
+}
+
 async function ensureHook(env) {
   const info = await tgApi(env, 'getWebhookInfo', {});
   const url = info.j && info.j.result ? info.j.result.url || '' : null;
-  if (url === HOOK_URL) return true;
-  if (url !== '') return false;
-  const set = await tgApi(env, 'setWebhook', { url: HOOK_URL, secret_token: await hookSecret(env.BOT_TOKEN), allowed_updates: ['callback_query'] });
+  const au = (info.j && info.j.result && info.j.result.allowed_updates) || [];
+  if (url === HOOK_URL && HOOK_UPDATES.every((u) => au.includes(u))) return true;
+  if (url !== '' && url !== HOOK_URL) return false;
+  const set = await tgApi(env, 'setWebhook', { url: HOOK_URL, secret_token: await hookSecret(env.BOT_TOKEN), allowed_updates: HOOK_UPDATES });
   return !!(set.j && set.j.ok);
 }
 
@@ -268,6 +291,7 @@ async function onHook(req, env) {
   if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await hookSecret(env.BOT_TOKEN))) return new Response('no', { status: 403 });
   let up; try { up = await req.json(); } catch (e) { return new Response('ok'); }
   try { if (up && up.callback_query) await onCallback(env, up.callback_query); } catch (e) {}
+  try { if (up && up.channel_post) await onChannelPost(env, up.channel_post); } catch (e) {}
   return new Response('ok');
 }
 
@@ -359,7 +383,7 @@ export default {
     if (url.pathname === '/health') {
       let hook = null;
       try { const i = await tgApi(env, 'getWebhookInfo', {}); hook = !!(i.j && i.j.result && i.j.result.url === HOOK_URL); } catch (e) {}
-      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook });
+      return json({ ok: true, token: !!env.BOT_TOKEN, db: !!env.DB, hook, nav: 1 });
     }
     return new Response('MindLab bot server', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   },
